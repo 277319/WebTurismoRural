@@ -1,0 +1,401 @@
+{
+  "id": "PI-24",
+  "flujo": "C",
+  "hu": "HU09, HU10, HU14",
+  "interfaces": "INT-01, INT-02, INT-07",
+  "prioridad": "Alta",
+  "escenario": "Editar, pausar y reanudar",
+  "objetivo": "Editar una experiencia actualiza precio y cupos; pausarla la oculta y bloquea reservas; reanudarla la devuelve al catálogo.",
+  "precondiciones": "PI-22 ejecutado (experiencia activa con 3 días abiertos).",
+  "datos": "Precio 18.000, capacidad 6 → 4, descripción nueva; Valentina intenta reservar; Rosa intenta reanudar.",
+  "pasos": "1. PUT sin «estado». 2. PUT completo. 3. Leer cupos. 4. PATCH /estado pausado. 5. Catálogo, ficha y calendario sin sesión; ficha como dueño. 6. Reservar la pausada. 7. Rosa y Luis la reanudan. 8. Reservar 1 persona. 9. Consultar la BD.",
+  "esperado": "422 sin estado; 200 al editar; los días con 6 cupos bajan a 4; pausada: fuera del catálogo, 404 en ficha y calendario públicos, 200 para el dueño, 404 «Esta experiencia no está disponible para reservar»; 403 para Rosa; reanudada vuelve al catálogo; la reserva nueva cobra 18.000.",
+  "evidencia": "Respuestas HTTP, cupos antes/después y fila de experiencias.",
+  "estado": "PASS",
+  "obtenido": "PUT sin estado → 422; editar → 200; cupos {'2026-12-05': 6, '2026-12-06': 6, '2026-12-07': 4} → {'2026-12-05': 4, '2026-12-06': 4, '2026-12-07': 4}; pausar → 200, en catálogo: False; ficha pública → 404, dueño → 200, calendario → 404; reservar pausada → 404 «Esta experiencia no está disponible para reservar»; Rosa reanuda → 403; reanudar → 200, en catálogo: True; reserva nueva → 201 total 18000.0; BD: ['18000.00', '4', 'activo'].",
+  "verificaciones": [
+    {
+      "descripcion": "PUT sin «estado»: HTTP 422 (no reactiva una pausada por omisión)",
+      "ok": true
+    },
+    {
+      "descripcion": "Editar: HTTP 200 con precio 18000 y capacidad 4",
+      "ok": true
+    },
+    {
+      "descripcion": "Bajar la capacidad recorta los cupos de los días futuros (6 → 4)",
+      "ok": true
+    },
+    {
+      "descripcion": "Pausar: HTTP 200 y desaparece del catálogo",
+      "ok": true
+    },
+    {
+      "descripcion": "Pausada: ficha y calendario públicos dan 404; el dueño sí la ve (200)",
+      "ok": true
+    },
+    {
+      "descripcion": "Pausada: reservar da 404 «Esta experiencia no está disponible para reservar» y no crea reserva",
+      "ok": true
+    },
+    {
+      "descripcion": "Otra anfitriona no puede reanudarla: HTTP 403",
+      "ok": true
+    },
+    {
+      "descripcion": "Reanudar: HTTP 200 y vuelve al catálogo",
+      "ok": true
+    },
+    {
+      "descripcion": "Una reserva nueva cobra el precio editado (18000)",
+      "ok": true
+    },
+    {
+      "descripcion": "BD: precio 18000, capacidad 4, activa",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "PUT /api/experiencias/72",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "missing",
+            "loc": [
+              "body",
+              "estado"
+            ],
+            "msg": "Field required",
+            "input": {
+              "emprendimiento_id": 18,
+              "tipo": "acuatica",
+              "titulo": "Paseo en bote por el lago Calafquén",
+              "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+              "precio_por_persona": 18000,
+              "capacidad_maxima": 4,
+              "localidad": "Lican Ray",
+              "latitud": -39.4906,
+              "longitud": -72.1597
+            }
+          }
+        ]
+      },
+      "nota": "PUT sin «estado»: debe exigirlo"
+    },
+    {
+      "peticion": "PUT /api/experiencias/72",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "activo"
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 72,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000.0,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "activo",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+        "fecha_actualizacion": "2026-12-03T02:55:43.563285Z"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "PATCH /api/experiencias/72/estado",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "estado": "pausado"
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 72,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000.0,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "pausado",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+        "fecha_actualizacion": "2026-12-03T02:55:43.604967Z"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/experiencias?localidad=lican%20ray&por_pagina=50",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "items": [],
+        "total": 0,
+        "pagina": 1,
+        "por_pagina": 50,
+        "paginas": 0
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/experiencias/72",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 404,
+      "respuesta": {
+        "detail": "Experiencia no encontrada"
+      },
+      "nota": "ficha pública de una pausada, sin sesión"
+    },
+    {
+      "peticion": "GET /api/experiencias/72",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 72,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "localidad": "Lican Ray",
+          "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+          "telefono_contacto": "+56955501406",
+          "redes": {
+            "facebook": "CabanasLicanRay",
+            "whatsapp": "+56955501406",
+            "instagram": "cabanas.licanray",
+            "sitio_web": "https://cabanaslicanray.cl"
+          },
+          "usuario_id": 24,
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000.0,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "pausado",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+        "fecha_actualizacion": "2026-12-03T02:55:43.604967Z"
+      },
+      "nota": "el dueño revisa su experiencia pausada"
+    },
+    {
+      "peticion": "GET /api/experiencias/72/disponibilidad",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 404,
+      "respuesta": {
+        "detail": "Experiencia no encontrada"
+      },
+      "nota": "calendario público de una pausada"
+    },
+    {
+      "peticion": "POST /api/reservas",
+      "usuario": "valentina.munoz@example.com",
+      "cuerpo": {
+        "experiencia_id": 72,
+        "fecha": "2026-12-05",
+        "personas": 1,
+        "metodo_pago": "transferencia",
+        "correo": "valentina.munoz@example.com"
+      },
+      "cabeceras_extra": {},
+      "codigo": 404,
+      "respuesta": {
+        "detail": {
+          "campo": "experiencia_id",
+          "mensaje": "Esta experiencia no está disponible para reservar"
+        }
+      },
+      "nota": "reservar una experiencia pausada"
+    },
+    {
+      "peticion": "PATCH /api/experiencias/72/estado",
+      "usuario": "rosa.antinao@example.com",
+      "cuerpo": {
+        "estado": "activo"
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar esta experiencia"
+      },
+      "nota": "otra anfitriona intenta reanudarla"
+    },
+    {
+      "peticion": "PATCH /api/experiencias/72/estado",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "estado": "activo"
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 72,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000.0,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "activo",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+        "fecha_actualizacion": "2026-12-03T02:55:44.631336Z"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/experiencias?localidad=lican%20ray&por_pagina=50",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "items": [
+          {
+            "id": 72,
+            "emprendimiento_id": 18,
+            "emprendimiento": {
+              "id": 18,
+              "nombre": "Cabañas Lican Ray",
+              "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+            },
+            "tipo": "acuatica",
+            "titulo": "Paseo en bote por el lago Calafquén",
+            "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+            "precio_por_persona": 18000.0,
+            "capacidad_maxima": 4,
+            "localidad": "Lican Ray",
+            "latitud": -39.4906,
+            "longitud": -72.1597,
+            "estado": "activo",
+            "fotos": [],
+            "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+            "fecha_actualizacion": "2026-12-03T02:55:44.631336Z"
+          }
+        ],
+        "total": 1,
+        "pagina": 1,
+        "por_pagina": 50,
+        "paginas": 1
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "POST /api/reservas",
+      "usuario": "valentina.munoz@example.com",
+      "cuerpo": {
+        "experiencia_id": 72,
+        "fecha": "2026-12-05",
+        "personas": 1,
+        "metodo_pago": "transferencia",
+        "correo": "valentina.munoz@example.com"
+      },
+      "cabeceras_extra": {},
+      "codigo": 201,
+      "respuesta": {
+        "id": 51,
+        "experiencia_id": 72,
+        "experiencia": {
+          "id": 72,
+          "tipo": "acuatica",
+          "titulo": "Paseo en bote por el lago Calafquén",
+          "localidad": "Lican Ray",
+          "emprendimiento": {
+            "id": 18,
+            "nombre": "Cabañas Lican Ray",
+            "telefono_contacto": "+56955501406"
+          }
+        },
+        "fecha": "2026-12-05",
+        "noches": 1,
+        "fecha_salida": "2026-12-06",
+        "personas": 1,
+        "precio_por_persona": 18000.0,
+        "total": 18000.0,
+        "estado": "pendiente",
+        "metodo_pago": "transferencia",
+        "correo": "valentina.munoz@example.com",
+        "fecha_creacion": "2026-12-03T02:55:44.680883Z"
+      },
+      "nota": "reservar tras reanudarla: cobra el precio nuevo"
+    },
+    {
+      "consulta_bd": "Experiencia editada",
+      "sql": "SELECT precio_por_persona, capacidad_maxima, estado FROM experiencias WHERE id = 72",
+      "filas": [
+        [
+          "18000.00",
+          "4",
+          "activo"
+        ]
+      ]
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:44"
+}

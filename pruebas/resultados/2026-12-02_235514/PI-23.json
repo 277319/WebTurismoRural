@@ -1,0 +1,465 @@
+{
+  "id": "PI-23",
+  "flujo": "C",
+  "hu": "HU07, HU13",
+  "interfaces": "INT-01, INT-07",
+  "prioridad": "Alta",
+  "escenario": "Datos inválidos + permisos (publicación)",
+  "objetivo": "La publicación y el calendario rechazan datos inválidos y a quien no es dueño, sin crear ni cambiar nada.",
+  "precondiciones": "PI-22 ejecutado.",
+  "datos": "Título en blanco, precio −1, capacidad 0, solo latitud, latitud 95, tipo «safari», emprendimiento de Rosa, Valentina, sin sesión; cupos 7 > 6, fecha 2020-01-01, fecha repetida, Rosa en el calendario.",
+  "pasos": "1. Contar experiencias y leer el calendario. 2. POST /api/experiencias y PUT /disponibilidad con cada variante. 3. Volver a contar y leer.",
+  "esperado": "422 con el mensaje de cada regla; 403 «Solo puedes publicar experiencias en tus emprendimientos»; 403 para la visitante; 401 sin sesión; 403 «Solo el dueño puede modificar esta experiencia» en el calendario ajeno; ninguna experiencia nueva y el calendario igual.",
+  "evidencia": "Código y mensaje de cada respuesta; conteos antes/después.",
+  "estado": "PASS",
+  "obtenido": "título en blanco → 422; precio negativo → 422; capacidad 0 → 422; solo latitud, sin longitud → 422; latitud fuera de rango (95) → 422; tipo inexistente («safari») → 422; en el emprendimiento de otra anfitriona (Rosa) → 403; una visitante (Valentina) publica → 403; sin sesión → 401; disponibilidad: cupos mayores que la capacidad (7 > 6) → 422; disponibilidad: fecha pasada (2020-01-01) → 422; disponibilidad: fecha repetida → 422; disponibilidad: otra anfitriona (Rosa) cambia el calendario → 403; experiencias en BD 24 → 24; calendario sin cambios: True.",
+  "verificaciones": [
+    {
+      "descripcion": "Publicar con título en blanco: HTTP 422 con «Este campo es obligatorio»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con precio negativo: HTTP 422 con «precio_por_persona»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con capacidad 0: HTTP 422 con «capacidad_maxima»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con solo latitud, sin longitud: HTTP 422 con «Indica latitud y longitud, o deja ambas vacías»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con latitud fuera de rango (95): HTTP 422 con «latitud»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con tipo inexistente («safari»): HTTP 422 con «tipo»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con en el emprendimiento de otra anfitriona (Rosa): HTTP 403 con «Solo puedes publicar experiencias en tus emprendimientos»",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con una visitante (Valentina) publica: HTTP 403",
+      "ok": true
+    },
+    {
+      "descripcion": "Publicar con sin sesión: HTTP 401",
+      "ok": true
+    },
+    {
+      "descripcion": "Disponibilidad con cupos mayores que la capacidad (7 > 6): HTTP 422 con «Los cupos no pueden superar la capacidad máxima (6)»",
+      "ok": true
+    },
+    {
+      "descripcion": "Disponibilidad con fecha pasada (2020-01-01): HTTP 422 con «Solo puedes abrir días entre hoy y 365 días más adelante»",
+      "ok": true
+    },
+    {
+      "descripcion": "Disponibilidad con fecha repetida: HTTP 422 con «Hay fechas repetidas»",
+      "ok": true
+    },
+    {
+      "descripcion": "Disponibilidad con otra anfitriona (Rosa) cambia el calendario: HTTP 403 con «Solo el dueño puede modificar esta experiencia»",
+      "ok": true
+    },
+    {
+      "descripcion": "No se crean experiencias",
+      "ok": true
+    },
+    {
+      "descripcion": "El calendario de la experiencia no cambia",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "   ",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "titulo"
+            ],
+            "msg": "Value error, Este campo es obligatorio",
+            "input": "   ",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "título en blanco"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": -1,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "greater_than_equal",
+            "loc": [
+              "body",
+              "precio_por_persona"
+            ],
+            "msg": "Input should be greater than or equal to 0",
+            "input": -1,
+            "ctx": {
+              "ge": 0
+            }
+          }
+        ]
+      },
+      "nota": "precio negativo"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 0,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "greater_than_equal",
+            "loc": [
+              "body",
+              "capacidad_maxima"
+            ],
+            "msg": "Input should be greater than or equal to 1",
+            "input": 0,
+            "ctx": {
+              "ge": 1
+            }
+          }
+        ]
+      },
+      "nota": "capacidad 0"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": null
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body"
+            ],
+            "msg": "Value error, Indica latitud y longitud, o deja ambas vacías",
+            "input": {
+              "emprendimiento_id": 18,
+              "tipo": "acuatica",
+              "titulo": "Paseo en bote por el lago Calafquén",
+              "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+              "precio_por_persona": 15000,
+              "capacidad_maxima": 6,
+              "localidad": "Lican Ray",
+              "latitud": -39.4906,
+              "longitud": null
+            },
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "solo latitud, sin longitud"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": 95,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "less_than_equal",
+            "loc": [
+              "body",
+              "latitud"
+            ],
+            "msg": "Input should be less than or equal to 90",
+            "input": 95,
+            "ctx": {
+              "le": 90.0
+            }
+          }
+        ]
+      },
+      "nota": "latitud fuera de rango (95)"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "safari",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "enum",
+            "loc": [
+              "body",
+              "tipo"
+            ],
+            "msg": "Input should be 'senderismo', 'cabalgata', 'gastronomia', 'agroturismo', 'artesania', 'pesca', 'acuatica', 'avistamiento', 'cultural' or 'hospedaje'",
+            "input": "safari",
+            "ctx": {
+              "expected": "'senderismo', 'cabalgata', 'gastronomia', 'agroturismo', 'artesania', 'pesca', 'acuatica', 'avistamiento', 'cultural' or 'hospedaje'"
+            }
+          }
+        ]
+      },
+      "nota": "tipo inexistente («safari»)"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 13,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": {
+          "campo": "emprendimiento_id",
+          "mensaje": "Solo puedes publicar experiencias en tus emprendimientos"
+        }
+      },
+      "nota": "en el emprendimiento de otra anfitriona (Rosa)"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "valentina.munoz@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "No tienes permiso para realizar esta acción"
+      },
+      "nota": "una visitante (Valentina) publica"
+    },
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "(sin sesión)",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 401,
+      "respuesta": {
+        "detail": "No autenticado o sesión expirada"
+      },
+      "nota": "sin sesión"
+    },
+    {
+      "peticion": "PUT /api/experiencias/72/disponibilidad",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "dias": [
+          {
+            "fecha": "2026-12-05",
+            "cupos": 7
+          }
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": {
+          "campo": "dias.0.cupos",
+          "mensaje": "Los cupos no pueden superar la capacidad máxima (6)"
+        }
+      },
+      "nota": "cupos mayores que la capacidad (7 > 6)"
+    },
+    {
+      "peticion": "PUT /api/experiencias/72/disponibilidad",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "dias": [
+          {
+            "fecha": "2020-01-01",
+            "cupos": 2
+          }
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": {
+          "campo": "dias.0.fecha",
+          "mensaje": "Solo puedes abrir días entre hoy y 365 días más adelante"
+        }
+      },
+      "nota": "fecha pasada (2020-01-01)"
+    },
+    {
+      "peticion": "PUT /api/experiencias/72/disponibilidad",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "dias": [
+          {
+            "fecha": "2026-12-05",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-05",
+            "cupos": 3
+          }
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "dias"
+            ],
+            "msg": "Value error, Hay fechas repetidas",
+            "input": [
+              {
+                "fecha": "2026-12-05",
+                "cupos": 2
+              },
+              {
+                "fecha": "2026-12-05",
+                "cupos": 3
+              }
+            ],
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "fecha repetida"
+    },
+    {
+      "peticion": "PUT /api/experiencias/72/disponibilidad",
+      "usuario": "rosa.antinao@example.com",
+      "cuerpo": {
+        "dias": [
+          {
+            "fecha": "2026-12-05",
+            "cupos": 1
+          }
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar esta experiencia"
+      },
+      "nota": "otra anfitriona (Rosa) cambia el calendario"
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:43"
+}

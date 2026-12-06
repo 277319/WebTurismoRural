@@ -1,0 +1,271 @@
+{
+  "id": "PI-25",
+  "flujo": "C",
+  "hu": "HU08, HU10",
+  "interfaces": "INT-07, INT-08",
+  "prioridad": "Alta",
+  "escenario": "Operación válida (galería de fotos)",
+  "objetivo": "Las fotos se suben, se comprimen a WebP, se sirven por nginx, se reordenan y se eliminan del disco.",
+  "precondiciones": "PI-22 ejecutado (experiencia sin fotos).",
+  "datos": "PNG 2400×1200, 800×600 y 1200×1600 generados por el script.",
+  "pasos": "1. POST /fotos ×3. 2. Revisar formato y medidas en el disco del backend y descargar por /api/uploads. 3. PUT /fotos/orden invertido. 4. Ficha pública y catálogo. 5. DELETE de la foto del medio. 6. Descargar la eliminada y consultar la BD.",
+  "esperado": "201 con URL .webp y orden 0, 1, 2; guardadas como WebP con el lado mayor ≤ 1600 px (2400×1200 → 1600×800); servidas como image/webp; el nuevo orden se ve en la ficha y la primera es la principal del catálogo; al eliminar quedan 2 con orden 0 y 1 y el archivo da 404.",
+  "evidencia": "Respuestas HTTP, formato y medidas en disco, descargas por nginx y filas de fotos_experiencia.",
+  "estado": "PASS",
+  "obtenido": "apaisada.png 2400×1200 → 201, guardada WEBP 1600×800, servida 200 image/webp; pequena.png 800×600 → 201, guardada WEBP 800×600, servida 200 image/webp; vertical.png 1200×1600 → 201, guardada WEBP 1200×1600, servida 200 image/webp; reordenar [297, 296, 295] → 200; principal en catálogo #297; eliminar #296 → 200, archivo → 404; BD: [['297', '0'], ['295', '1']].",
+  "verificaciones": [
+    {
+      "descripcion": "apaisada.png (2400×1200): HTTP 201, URL .webp y orden 0",
+      "ok": true
+    },
+    {
+      "descripcion": "pequena.png (800×600): HTTP 201, URL .webp y orden 1",
+      "ok": true
+    },
+    {
+      "descripcion": "vertical.png (1200×1600): HTTP 201, URL .webp y orden 2",
+      "ok": true
+    },
+    {
+      "descripcion": "Se guardan como WebP con el lado mayor ≤ 1600 px (2400×1200 → 1600×800; las menores no cambian)",
+      "ok": true
+    },
+    {
+      "descripcion": "nginx sirve cada foto en /api/uploads como image/webp",
+      "ok": true
+    },
+    {
+      "descripcion": "Reordenar: HTTP 200 y la ficha pública muestra el nuevo orden",
+      "ok": true
+    },
+    {
+      "descripcion": "La primera foto pasa a ser la principal en el catálogo",
+      "ok": true
+    },
+    {
+      "descripcion": "Eliminar: HTTP 200 y las restantes quedan con orden 0 y 1",
+      "ok": true
+    },
+    {
+      "descripcion": "El archivo eliminado ya no se sirve (404)",
+      "ok": true
+    },
+    {
+      "descripcion": "BD: 2 fotos en el orden esperado",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "POST /api/experiencias/97/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=apaisada.png (image/png, 10303 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 295,
+        "url": "/uploads/experiencias/55492b6ac447451a9641ae3ad7aafd15.webp",
+        "orden": 0
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "POST /api/experiencias/97/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=pequena.png (image/png, 2315 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 296,
+        "url": "/uploads/experiencias/0d29b3ead4e249338037d3b29bf9c7fb.webp",
+        "orden": 1
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "POST /api/experiencias/97/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=vertical.png (image/png, 7906 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 297,
+        "url": "/uploads/experiencias/08cab151ea904b108e0c573f97dcbf88.webp",
+        "orden": 2
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "PUT /api/experiencias/97/fotos/orden",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "ids": [
+          297,
+          296,
+          295
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": [
+        {
+          "id": 297,
+          "url": "/uploads/experiencias/08cab151ea904b108e0c573f97dcbf88.webp",
+          "orden": 0
+        },
+        {
+          "id": 296,
+          "url": "/uploads/experiencias/0d29b3ead4e249338037d3b29bf9c7fb.webp",
+          "orden": 1
+        },
+        {
+          "id": 295,
+          "url": "/uploads/experiencias/55492b6ac447451a9641ae3ad7aafd15.webp",
+          "orden": 2
+        }
+      ],
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/experiencias/97",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 97,
+        "emprendimiento_id": 24,
+        "emprendimiento": {
+          "id": 24,
+          "nombre": "Cabañas Lican Ray",
+          "localidad": "Lican Ray",
+          "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+          "telefono_contacto": "+56955501406",
+          "redes": {
+            "facebook": "CabanasLicanRay",
+            "whatsapp": "+56955501406",
+            "instagram": "cabanas.licanray",
+            "sitio_web": "https://cabanaslicanray.cl"
+          },
+          "usuario_id": 34,
+          "foto_url": "/uploads/emprendimientos/7d14e9107b4d4726b923ae16811312c1.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+        "precio_por_persona": 18000.0,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "activo",
+        "fotos": [
+          {
+            "id": 297,
+            "url": "/uploads/experiencias/08cab151ea904b108e0c573f97dcbf88.webp",
+            "orden": 0
+          },
+          {
+            "id": 296,
+            "url": "/uploads/experiencias/0d29b3ead4e249338037d3b29bf9c7fb.webp",
+            "orden": 1
+          },
+          {
+            "id": 295,
+            "url": "/uploads/experiencias/55492b6ac447451a9641ae3ad7aafd15.webp",
+            "orden": 2
+          }
+        ],
+        "fecha_creacion": "2026-12-05T03:49:05.566261Z",
+        "fecha_actualizacion": "2026-12-05T03:49:09.319092Z"
+      },
+      "nota": "ficha pública tras reordenar"
+    },
+    {
+      "peticion": "GET /api/experiencias?localidad=lican%20ray&por_pagina=50",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "items": [
+          {
+            "id": 97,
+            "emprendimiento_id": 24,
+            "emprendimiento": {
+              "id": 24,
+              "nombre": "Cabañas Lican Ray",
+              "foto_url": "/uploads/emprendimientos/7d14e9107b4d4726b923ae16811312c1.png"
+            },
+            "tipo": "acuatica",
+            "titulo": "Paseo en bote por el lago Calafquén",
+            "descripcion": "Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.",
+            "precio_por_persona": 18000.0,
+            "capacidad_maxima": 4,
+            "localidad": "Lican Ray",
+            "latitud": -39.4906,
+            "longitud": -72.1597,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 297,
+                "url": "/uploads/experiencias/08cab151ea904b108e0c573f97dcbf88.webp",
+                "orden": 0
+              },
+              {
+                "id": 296,
+                "url": "/uploads/experiencias/0d29b3ead4e249338037d3b29bf9c7fb.webp",
+                "orden": 1
+              },
+              {
+                "id": 295,
+                "url": "/uploads/experiencias/55492b6ac447451a9641ae3ad7aafd15.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-05T03:49:05.566261Z",
+            "fecha_actualizacion": "2026-12-05T03:49:09.319092Z"
+          }
+        ],
+        "total": 1,
+        "pagina": 1,
+        "por_pagina": 50,
+        "paginas": 1
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "DELETE /api/experiencias/97/fotos/296",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": [
+        {
+          "id": 297,
+          "url": "/uploads/experiencias/08cab151ea904b108e0c573f97dcbf88.webp",
+          "orden": 0
+        },
+        {
+          "id": 295,
+          "url": "/uploads/experiencias/55492b6ac447451a9641ae3ad7aafd15.webp",
+          "orden": 1
+        }
+      ],
+      "nota": ""
+    },
+    {
+      "consulta_bd": "Galería en la BD",
+      "sql": "SELECT id, orden FROM fotos_experiencia WHERE experiencia_id = 97 ORDER BY orden",
+      "filas": [
+        [
+          "297",
+          "0"
+        ],
+        [
+          "295",
+          "1"
+        ]
+      ]
+    }
+  ],
+  "ejecutado": "2026-12-05T00:49:12"
+}

@@ -1,0 +1,214 @@
+{
+  "id": "PI-19",
+  "flujo": "C",
+  "hu": "HU04, HU06",
+  "interfaces": "INT-01, INT-07",
+  "prioridad": "Alta",
+  "escenario": "Operación válida (perfil y página pública)",
+  "objetivo": "El anfitrión completa el perfil de su emprendimiento y la página pública lo muestra tal como quedó guardado.",
+  "precondiciones": "datos_demo: Luis Paillalef con «Cabañas Lican Ray» (sin descripción completa ni redes).",
+  "datos": "Luis (luis.paillalef@example.com); descripción, historia con salto de línea, Instagram como URL, Facebook con @, WhatsApp con espacios, sitio web sin https://.",
+  "pasos": "1. GET /api/emprendimientos/mios como Luis. 2. PUT /api/emprendimientos/{id}. 3. GET /api/emprendimientos/{id} sin sesión. 4. GET /emprendimientos/{id} en nginx (SPA). 5. Consultar la fila en la BD.",
+  "esperado": "HTTP 200; teléfono y redes normalizados (usuario sin URL ni @, sitio con https://); la historia conserva el salto de línea; la ficha pública sin sesión devuelve los datos nuevos; la ruta de la SPA responde 200; la fila y su fecha de actualización cambian.",
+  "evidencia": "Respuestas HTTP, ficha pública y fila de emprendimientos.",
+  "estado": "PASS",
+  "obtenido": "Emprendimiento #24: guardar → 200; redes guardadas {'facebook': 'CabanasLicanRay', 'whatsapp': '+56955501406', 'instagram': 'cabanas.licanray', 'sitio_web': 'https://cabanaslicanray.cl'}; ficha pública → 200; SPA /emprendimientos/24 → 200; BD: teléfono +56955501406, instagram cabanas.licanray, sitio https://cabanaslicanray.cl.",
+  "verificaciones": [
+    {
+      "descripcion": "Luis ve su emprendimiento en «Mis emprendimientos»",
+      "ok": true
+    },
+    {
+      "descripcion": "HTTP 200 al guardar el perfil",
+      "ok": true
+    },
+    {
+      "descripcion": "Teléfono y redes normalizados (@usuario/URL → usuario; sitio web con https://)",
+      "ok": true
+    },
+    {
+      "descripcion": "La historia conserva el salto de línea",
+      "ok": true
+    },
+    {
+      "descripcion": "Ficha pública sin sesión: HTTP 200 con la descripción y las redes nuevas",
+      "ok": true
+    },
+    {
+      "descripcion": "La ruta /emprendimientos/{id} de la SPA responde (no 404)",
+      "ok": true
+    },
+    {
+      "descripcion": "Fila actualizada en la BD (redes y fecha de actualización)",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "GET /api/emprendimientos/mios",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": [
+        {
+          "id": 24,
+          "nombre": "Cabañas Lican Ray",
+          "telefono_contacto": "+56955501406",
+          "direccion": "Calle Urrutia 455, Lican Ray",
+          "localidad": "Lican Ray",
+          "descripcion": "Cabañas junto al lago Calafquén. Pronto publicaremos nuestras experiencias.",
+          "historia": null,
+          "redes": {},
+          "color_primario": "#47702e",
+          "color_secundario": "#a0673a",
+          "portada_url": "/uploads/emprendimientos/900d55f7a4a349d891233289af23f50c.webp",
+          "relato_comunidad": null,
+          "bloques": {
+            "gastronomia": {
+              "activo": false,
+              "contenido": null
+            },
+            "festividades": {
+              "activo": false,
+              "contenido": null
+            },
+            "normas_visita": {
+              "activo": false,
+              "contenido": null
+            }
+          },
+          "usuario_id": 34,
+          "fecha_creacion": "2026-12-05T03:48:17.618163Z",
+          "fecha_actualizacion": "2026-12-05T03:48:17.618163Z",
+          "foto_url": "/uploads/emprendimientos/58daa27a723b4e7f816fb0a8236f70e0.webp"
+        }
+      ],
+      "nota": ""
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56 9 5550 1406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "instagram": "https://www.instagram.com/cabanas.licanray/",
+          "facebook": "@CabanasLicanRay",
+          "whatsapp": "+56 9 5550 1406",
+          "sitio_web": "cabanaslicanray.cl"
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 24,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#47702e",
+        "color_secundario": "#a0673a",
+        "portada_url": "/uploads/emprendimientos/900d55f7a4a349d891233289af23f50c.webp",
+        "relato_comunidad": null,
+        "bloques": {
+          "gastronomia": {
+            "activo": false,
+            "contenido": null
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": null
+          },
+          "normas_visita": {
+            "activo": false,
+            "contenido": null
+          }
+        },
+        "usuario_id": 34,
+        "fecha_creacion": "2026-12-05T03:48:17.618163Z",
+        "fecha_actualizacion": "2026-12-05T03:49:00.510050Z",
+        "foto_url": "/uploads/emprendimientos/58daa27a723b4e7f816fb0a8236f70e0.webp"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/emprendimientos/24",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 24,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#47702e",
+        "color_secundario": "#a0673a",
+        "portada_url": "/uploads/emprendimientos/900d55f7a4a349d891233289af23f50c.webp",
+        "relato_comunidad": null,
+        "bloques": {
+          "gastronomia": {
+            "activo": false,
+            "contenido": null
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": null
+          },
+          "normas_visita": {
+            "activo": false,
+            "contenido": null
+          }
+        },
+        "usuario_id": 34,
+        "fecha_creacion": "2026-12-05T03:48:17.618163Z",
+        "fecha_actualizacion": "2026-12-05T03:49:00.510050Z",
+        "foto_url": "/uploads/emprendimientos/58daa27a723b4e7f816fb0a8236f70e0.webp"
+      },
+      "nota": "página pública, sin sesión"
+    },
+    {
+      "peticion": "GET /emprendimientos/24 (nginx)",
+      "codigo": 200,
+      "content_type": "text/html",
+      "respuesta": "<!doctype html>\n<html lang=\"es\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/"
+    },
+    {
+      "consulta_bd": "Perfil guardado",
+      "sql": "SELECT telefono_contacto, redes->>'instagram', redes->>'sitio_web', position(E'\\n' in historia) > 0, fecha_actualizacion > '2026-12-05 03:48:17.618163+00'::timestamptz FROM emprendimientos WHERE id = 24",
+      "filas": [
+        [
+          "+56955501406",
+          "cabanas.licanray",
+          "https://cabanaslicanray.cl",
+          "t",
+          "t"
+        ]
+      ]
+    }
+  ],
+  "ejecutado": "2026-12-05T00:49:00"
+}

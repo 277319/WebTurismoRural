@@ -1,0 +1,356 @@
+{
+  "id": "PI-20",
+  "flujo": "C",
+  "hu": "HU05, HU06",
+  "interfaces": "INT-07, INT-08",
+  "prioridad": "Alta",
+  "escenario": "Operación válida (identidad visual y portada)",
+  "objetivo": "El anfitrión personaliza colores, relato y bloques, y administra la portada y la foto de perfil de su página.",
+  "precondiciones": "PI-19 ejecutado; el emprendimiento tiene la portada generada por datos_demo.",
+  "datos": "Colores #1F6F8B y #E0A458; relato; bloques gastronomía y normas activos, festividades inactivo con texto; portadas PNG 1800×600; foto de perfil PNG 400×400.",
+  "pasos": "1. PUT /personalizacion. 2. PUT /portada. 3. Descargar la portada por /api/uploads. 4. PUT /foto. 5. Reemplazar la portada. 6. DELETE /portada. 7. Ficha pública y BD.",
+  "esperado": "HTTP 200 en cada paso; colores guardados en minúsculas; el bloque inactivo conserva su texto; la portada se sirve como image/png idéntica a la enviada; al reemplazarla o quitarla, el archivo anterior da 404; la ficha pública refleja los cambios.",
+  "evidencia": "Respuestas HTTP, descargas por nginx y fila de emprendimientos.",
+  "estado": "PASS",
+  "obtenido": "Personalizar → 200 (colores #1f6f8b/#e0a458); portada → 200, servida 200 image/png, bytes idénticos: True; portada de datos_demo tras reemplazarla → 404; foto de perfil → 200, servida 200; reemplazo → 200, la anterior → 404; quitar → 200, archivo → 404; BD: #1f6f8b/#e0a458, festividades activo=false, sin portada: True.",
+  "verificaciones": [
+    {
+      "descripcion": "Personalización: HTTP 200",
+      "ok": true
+    },
+    {
+      "descripcion": "Colores guardados en minúsculas (#1f6f8b / #e0a458)",
+      "ok": true
+    },
+    {
+      "descripcion": "Bloques: gastronomía y normas activos; festividades inactivo pero conserva su texto",
+      "ok": true
+    },
+    {
+      "descripcion": "Portada subida: HTTP 200 y servida por nginx en /api/uploads como image/png, idéntica a la enviada",
+      "ok": true
+    },
+    {
+      "descripcion": "La portada anterior (de datos_demo) se borra del disco: HTTP 404",
+      "ok": true
+    },
+    {
+      "descripcion": "Foto de perfil: HTTP 200 y servida (200)",
+      "ok": true
+    },
+    {
+      "descripcion": "Reemplazar la portada: nueva URL y la anterior da 404",
+      "ok": true
+    },
+    {
+      "descripcion": "Quitar la portada: portada_url null y el archivo da 404",
+      "ok": true
+    },
+    {
+      "descripcion": "Ficha pública y BD con colores, bloques y sin portada",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "PUT /api/emprendimientos/18/personalizacion",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 18,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#1f6f8b",
+        "color_secundario": "#e0a458",
+        "portada_url": "/uploads/emprendimientos/a241d7a5eb64417dbd959e600fbc3ac1.webp",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "usuario_id": 24,
+        "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+        "fecha_actualizacion": "2026-12-03T02:55:34.609844Z",
+        "foto_url": "/uploads/emprendimientos/729a5351ccb5441394bd8ea258d3fa10.webp"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/18/portada",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "portada=portada.png (image/png, 4135 bytes)",
+      "codigo": 200,
+      "respuesta": {
+        "id": 18,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#1f6f8b",
+        "color_secundario": "#e0a458",
+        "portada_url": "/uploads/emprendimientos/05b023f9144343dea81aabf6b6408ddf.png",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "usuario_id": 24,
+        "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+        "fecha_actualizacion": "2026-12-03T02:55:34.647203Z",
+        "foto_url": "/uploads/emprendimientos/729a5351ccb5441394bd8ea258d3fa10.webp"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/18/foto",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=perfil.png (image/png, 1060 bytes)",
+      "codigo": 200,
+      "respuesta": {
+        "id": 18,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#1f6f8b",
+        "color_secundario": "#e0a458",
+        "portada_url": "/uploads/emprendimientos/05b023f9144343dea81aabf6b6408ddf.png",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "usuario_id": 24,
+        "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+        "fecha_actualizacion": "2026-12-03T02:55:34.678788Z",
+        "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/18/portada",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "portada=portada2.png (image/png, 4136 bytes)",
+      "codigo": 200,
+      "respuesta": {
+        "id": 18,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#1f6f8b",
+        "color_secundario": "#e0a458",
+        "portada_url": "/uploads/emprendimientos/285049dadded4fd0abd02d38a481ab0b.png",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "usuario_id": 24,
+        "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+        "fecha_actualizacion": "2026-12-03T02:55:34.716853Z",
+        "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+      },
+      "nota": "reemplazar la portada"
+    },
+    {
+      "peticion": "DELETE /api/emprendimientos/18/portada",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 18,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#1f6f8b",
+        "color_secundario": "#e0a458",
+        "portada_url": null,
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "usuario_id": 24,
+        "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+        "fecha_actualizacion": "2026-12-03T02:55:34.747086Z",
+        "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+      },
+      "nota": "quitar la portada"
+    },
+    {
+      "peticion": "GET /api/emprendimientos/18",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 18,
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56955501406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "facebook": "CabanasLicanRay",
+          "whatsapp": "+56955501406",
+          "instagram": "cabanas.licanray",
+          "sitio_web": "https://cabanaslicanray.cl"
+        },
+        "color_primario": "#1f6f8b",
+        "color_secundario": "#e0a458",
+        "portada_url": null,
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "usuario_id": 24,
+        "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+        "fecha_actualizacion": "2026-12-03T02:55:34.747086Z",
+        "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+      },
+      "nota": "página pública, sin sesión"
+    },
+    {
+      "consulta_bd": "Personalización guardada",
+      "sql": "SELECT color_primario, color_secundario, bloques->'festividades'->>'activo', portada_url IS NULL, foto_perfil FROM emprendimientos WHERE id = 18",
+      "filas": [
+        [
+          "#1f6f8b",
+          "#e0a458",
+          "false",
+          "t",
+          "ba29f29347394a6383779d18a40d0ffd.png"
+        ]
+      ]
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:35"
+}

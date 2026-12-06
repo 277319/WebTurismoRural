@@ -1,0 +1,271 @@
+{
+  "id": "PI-26",
+  "flujo": "C",
+  "hu": "HU08",
+  "interfaces": "INT-07, INT-08",
+  "prioridad": "Media",
+  "escenario": "Valor límite + archivos inválidos (galería)",
+  "objetivo": "La galería rechaza archivos que no son imágenes, demasiado grandes o de otros usuarios, y no admite más de 8 fotos.",
+  "precondiciones": "PI-25 ejecutado (2 fotos en la galería).",
+  "datos": "Texto con extensión .jpg; PNG dañado; archivo de 10,5 MB; Rosa, Valentina y sin sesión; PNG 640×480 hasta completar 8; novena foto; orden con un id de menos; foto 999999.",
+  "pasos": "1. Contar fotos en la BD y archivos en disco. 2. Enviar cada archivo inválido. 3. Completar hasta 8 y subir la novena. 4. Reordenar incompleto, borrar inexistente y borrar como Rosa. 5. Volver a contar.",
+  "esperado": "415 «La foto debe ser JPG, PNG o WebP» y «No pudimos leer la imagen…»; 413 «no puede superar los 10 MB»; 403/403/401; la novena da 409 «La galería admite hasta 8 fotos…»; 409 «La galería cambió…»; 404 «Foto no encontrada»; 403 para Rosa; 8 fotos en la BD y en disco solo los archivos aceptados.",
+  "evidencia": "Código y mensaje de cada respuesta; conteos de la BD y del disco antes/después.",
+  "estado": "PASS",
+  "obtenido": "texto con extensión .jpg → 415; PNG dañado (cabecera válida, contenido basura) → 415; archivo de 10,5 MB (límite 10 MB) → 413; otra anfitriona (Rosa) sube una foto → 403; una visitante (Valentina) sube una foto → 403; sin sesión → 401; completar 2 → 8: [201, 201, 201, 201, 201, 201]; novena → 409; orden incompleto → 409; foto inexistente → 404; Rosa borra → 403; fotos en BD 2 → 8; archivos en disco 71 → 77.",
+  "verificaciones": [
+    {
+      "descripcion": "texto con extensión .jpg: HTTP 415 con «La foto debe ser JPG, PNG o WebP»",
+      "ok": true
+    },
+    {
+      "descripcion": "PNG dañado (cabecera válida, contenido basura): HTTP 415 con «No pudimos leer la imagen»",
+      "ok": true
+    },
+    {
+      "descripcion": "archivo de 10,5 MB (límite 10 MB): HTTP 413 con «La foto no puede superar los 10 MB»",
+      "ok": true
+    },
+    {
+      "descripcion": "otra anfitriona (Rosa) sube una foto: HTTP 403 con «Solo el dueño puede modificar esta experiencia»",
+      "ok": true
+    },
+    {
+      "descripcion": "una visitante (Valentina) sube una foto: HTTP 403",
+      "ok": true
+    },
+    {
+      "descripcion": "sin sesión: HTTP 401",
+      "ok": true
+    },
+    {
+      "descripcion": "Los rechazos no guardan filas ni archivos",
+      "ok": true
+    },
+    {
+      "descripcion": "Completar la galería hasta 8: 6 subidas con HTTP 201",
+      "ok": true
+    },
+    {
+      "descripcion": "Novena foto: HTTP 409 «La galería admite hasta 8 fotos…»",
+      "ok": true
+    },
+    {
+      "descripcion": "Reordenar con ids incompletos: HTTP 409 «La galería cambió mientras la editabas…»",
+      "ok": true
+    },
+    {
+      "descripcion": "Borrar una foto inexistente: HTTP 404 «Foto no encontrada»",
+      "ok": true
+    },
+    {
+      "descripcion": "Otra anfitriona no puede borrar fotos: HTTP 403",
+      "ok": true
+    },
+    {
+      "descripcion": "BD: exactamente 8 fotos; en disco solo los archivos de las subidas aceptadas",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=foto.jpg (image/jpeg, 21 bytes)",
+      "codigo": 415,
+      "respuesta": {
+        "detail": {
+          "campo": "foto",
+          "mensaje": "La foto debe ser JPG, PNG o WebP"
+        }
+      },
+      "nota": "texto con extensión .jpg"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=danada.png (image/png, 1208 bytes)",
+      "codigo": 415,
+      "respuesta": {
+        "detail": {
+          "campo": "foto",
+          "mensaje": "No pudimos leer la imagen. Prueba con otro archivo JPG, PNG o WebP"
+        }
+      },
+      "nota": "PNG dañado (cabecera válida, contenido basura)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=enorme.png (image/png, 10500008 bytes)",
+      "codigo": 413,
+      "respuesta": {
+        "detail": {
+          "campo": "foto",
+          "mensaje": "La foto no puede superar los 10 MB"
+        }
+      },
+      "nota": "archivo de 10,5 MB (límite 10 MB)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "rosa.antinao@example.com",
+      "archivo": "foto=rosa.png (image/png, 254 bytes)",
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar esta experiencia"
+      },
+      "nota": "otra anfitriona (Rosa) sube una foto"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "valentina.munoz@example.com",
+      "archivo": "foto=valentina.png (image/png, 254 bytes)",
+      "codigo": 403,
+      "respuesta": {
+        "detail": "No tienes permiso para realizar esta acción"
+      },
+      "nota": "una visitante (Valentina) sube una foto"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "(sin sesión)",
+      "archivo": "foto=anonima.png (image/png, 254 bytes)",
+      "codigo": 401,
+      "respuesta": {
+        "detail": "No autenticado o sesión expirada"
+      },
+      "nota": "sin sesión"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=relleno0.png (image/png, 1584 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 220,
+        "url": "/uploads/experiencias/b0ec33fbd72d45d09cd949f613227748.webp",
+        "orden": 2
+      },
+      "nota": "completar la galería (3/8)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=relleno1.png (image/png, 1587 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 221,
+        "url": "/uploads/experiencias/d21f3d0f88af4a17b2049b6e9ff3a6ba.webp",
+        "orden": 3
+      },
+      "nota": "completar la galería (4/8)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=relleno2.png (image/png, 1587 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 222,
+        "url": "/uploads/experiencias/a39f64b0da6c4101827dec0846302bff.webp",
+        "orden": 4
+      },
+      "nota": "completar la galería (5/8)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=relleno3.png (image/png, 1587 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 223,
+        "url": "/uploads/experiencias/2ee7831b8b9646d9ab5a227a5aaa0df4.webp",
+        "orden": 5
+      },
+      "nota": "completar la galería (6/8)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=relleno4.png (image/png, 1586 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 224,
+        "url": "/uploads/experiencias/8e52b1d79e7c408db7fba1be33882a65.webp",
+        "orden": 6
+      },
+      "nota": "completar la galería (7/8)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=relleno5.png (image/png, 1586 bytes)",
+      "codigo": 201,
+      "respuesta": {
+        "id": 225,
+        "url": "/uploads/experiencias/2dc07c3d142f4816ad89660dfc3ffae9.webp",
+        "orden": 7
+      },
+      "nota": "completar la galería (8/8)"
+    },
+    {
+      "peticion": "POST /api/experiencias/72/fotos",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=novena.png (image/png, 972 bytes)",
+      "codigo": 409,
+      "respuesta": {
+        "detail": {
+          "campo": "foto",
+          "mensaje": "La galería admite hasta 8 fotos. Elimina alguna para agregar otra"
+        }
+      },
+      "nota": "novena foto"
+    },
+    {
+      "peticion": "PUT /api/experiencias/72/fotos/orden",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "ids": [
+          219,
+          217,
+          220,
+          221,
+          222,
+          223,
+          224
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 409,
+      "respuesta": {
+        "detail": "La galería cambió mientras la editabas. Recarga la página e inténtalo de nuevo"
+      },
+      "nota": "orden con una foto de menos"
+    },
+    {
+      "peticion": "DELETE /api/experiencias/72/fotos/999999",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 404,
+      "respuesta": {
+        "detail": "Foto no encontrada"
+      },
+      "nota": "foto inexistente"
+    },
+    {
+      "peticion": "DELETE /api/experiencias/72/fotos/219",
+      "usuario": "rosa.antinao@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar esta experiencia"
+      },
+      "nota": "otra anfitriona borra una foto"
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:53"
+}

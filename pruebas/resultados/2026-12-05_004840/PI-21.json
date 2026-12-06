@@ -1,0 +1,599 @@
+{
+  "id": "PI-21",
+  "flujo": "C",
+  "hu": "HU04, HU05",
+  "interfaces": "INT-01, INT-07, INT-08",
+  "prioridad": "Alta",
+  "escenario": "Datos inválidos + permisos (emprendimiento)",
+  "objetivo": "El perfil y la personalización rechazan datos inválidos, archivos no permitidos y a quien no es dueño, sin modificar nada.",
+  "precondiciones": "PI-19 y PI-20 ejecutados.",
+  "datos": "Color «rojo» y con CSS inyectado; bloque activo vacío; campo «fuente»; teléfono «123»; sitio «javascript:alert(1)»; Instagram con espacios; nombre en blanco; Rosa, Valentina y sin sesión; id 999999; portada de texto; foto de 5,5 MB.",
+  "pasos": "1. Huella md5 de la fila y conteo de archivos. 2. Enviar cada variante. 3. Volver a calcular la huella y contar archivos.",
+  "esperado": "422 con el mensaje de cada regla; 403 «Solo el dueño puede modificar este emprendimiento» para otro anfitrión y 403 para la visitante; 401 sin sesión; 404 para el inexistente; 415 y 413 para los archivos; la fila y la carpeta de fotos no cambian.",
+  "evidencia": "Código y mensaje de cada respuesta; huella md5 y conteo de archivos antes/después.",
+  "estado": "PASS",
+  "obtenido": "color con nombre («rojo») → 422; color con código CSS inyectado → 422; bloque activo sin contenido → 422; campo no permitido («fuente») → 422; teléfono de 3 dígitos → 422; sitio web «javascript:alert(1)» → 422; usuario de Instagram con espacios → 422; nombre en blanco → 422; otro anfitrión (Rosa) personaliza → 403; otro anfitrión (Rosa) edita el perfil → 403; una visitante (Valentina) personaliza → 403; sin sesión → 401; emprendimiento inexistente (999999) → 404; ficha pública inexistente (999999) → 404; portada que es texto con extensión .jpg → 415; foto de perfil de 5,5 MB (límite 5 MB) → 413; otro anfitrión (Rosa) sube la portada → 403; fila sin cambios: True; archivos 11 → 11.",
+  "verificaciones": [
+    {
+      "descripcion": "color con nombre («rojo»): HTTP 422 con «El color debe tener el formato #rrggbb»",
+      "ok": true
+    },
+    {
+      "descripcion": "color con código CSS inyectado: HTTP 422 con «#rrggbb»",
+      "ok": true
+    },
+    {
+      "descripcion": "bloque activo sin contenido: HTTP 422 con «Escribe el contenido o desactiva este bloque»",
+      "ok": true
+    },
+    {
+      "descripcion": "campo no permitido («fuente»): HTTP 422 con «fuente»",
+      "ok": true
+    },
+    {
+      "descripcion": "teléfono de 3 dígitos: HTTP 422 con «El teléfono debe tener entre 8 y 15 dígitos»",
+      "ok": true
+    },
+    {
+      "descripcion": "sitio web «javascript:alert(1)»: HTTP 422 con «La dirección del sitio web no es válida»",
+      "ok": true
+    },
+    {
+      "descripcion": "usuario de Instagram con espacios: HTTP 422 con «Usuario de Instagram no válido»",
+      "ok": true
+    },
+    {
+      "descripcion": "nombre en blanco: HTTP 422 con «Este campo es obligatorio»",
+      "ok": true
+    },
+    {
+      "descripcion": "otro anfitrión (Rosa) personaliza: HTTP 403 con «Solo el dueño puede modificar este emprendimiento»",
+      "ok": true
+    },
+    {
+      "descripcion": "otro anfitrión (Rosa) edita el perfil: HTTP 403 con «Solo el dueño puede modificar este emprendimiento»",
+      "ok": true
+    },
+    {
+      "descripcion": "una visitante (Valentina) personaliza: HTTP 403",
+      "ok": true
+    },
+    {
+      "descripcion": "sin sesión: HTTP 401",
+      "ok": true
+    },
+    {
+      "descripcion": "emprendimiento inexistente (999999): HTTP 404 con «Emprendimiento no encontrado»",
+      "ok": true
+    },
+    {
+      "descripcion": "ficha pública inexistente (999999): HTTP 404 con «Emprendimiento no encontrado»",
+      "ok": true
+    },
+    {
+      "descripcion": "portada que es texto con extensión .jpg: HTTP 415 con «La foto debe ser JPG, PNG o WebP»",
+      "ok": true
+    },
+    {
+      "descripcion": "foto de perfil de 5,5 MB (límite 5 MB): HTTP 413 con «La foto no puede superar los 5 MB»",
+      "ok": true
+    },
+    {
+      "descripcion": "otro anfitrión (Rosa) sube la portada: HTTP 403 con «Solo el dueño puede modificar este emprendimiento»",
+      "ok": true
+    },
+    {
+      "descripcion": "El emprendimiento queda intacto (misma huella md5 de la fila)",
+      "ok": true
+    },
+    {
+      "descripcion": "No quedan archivos nuevos en uploads/emprendimientos",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "color_primario": "rojo",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "color_primario"
+            ],
+            "msg": "Value error, El color debe tener el formato #rrggbb",
+            "input": "rojo",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "color con nombre («rojo»)"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#fff;background:url(x)",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "color_secundario"
+            ],
+            "msg": "Value error, El color debe tener el formato #rrggbb",
+            "input": "#fff;background:url(x)",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "color con código CSS inyectado"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "  "
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "bloques",
+              "gastronomia"
+            ],
+            "msg": "Value error, Escribe el contenido o desactiva este bloque",
+            "input": {
+              "activo": true,
+              "contenido": "  "
+            },
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "bloque activo sin contenido"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        },
+        "fuente": "Comic Sans"
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "extra_forbidden",
+            "loc": [
+              "body",
+              "fuente"
+            ],
+            "msg": "Extra inputs are not permitted",
+            "input": "Comic Sans"
+          }
+        ]
+      },
+      "nota": "campo no permitido («fuente»)"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "123",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "instagram": "https://www.instagram.com/cabanas.licanray/",
+          "facebook": "@CabanasLicanRay",
+          "whatsapp": "+56 9 5550 1406",
+          "sitio_web": "cabanaslicanray.cl"
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "telefono_contacto"
+            ],
+            "msg": "Value error, El teléfono debe tener entre 8 y 15 dígitos",
+            "input": "123",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "teléfono de 3 dígitos"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56 9 5550 1406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "sitio_web": "javascript:alert(1)"
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "redes",
+              "sitio_web"
+            ],
+            "msg": "Value error, La dirección del sitio web no es válida",
+            "input": "javascript:alert(1)",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "sitio web «javascript:alert(1)»"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56 9 5550 1406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "instagram": "cabañas lican ray"
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "redes",
+              "instagram"
+            ],
+            "msg": "Value error, Usuario de Instagram no válido",
+            "input": "cabañas lican ray",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "usuario de Instagram con espacios"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "nombre": "   ",
+        "telefono_contacto": "+56 9 5550 1406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "instagram": "https://www.instagram.com/cabanas.licanray/",
+          "facebook": "@CabanasLicanRay",
+          "whatsapp": "+56 9 5550 1406",
+          "sitio_web": "cabanaslicanray.cl"
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 422,
+      "respuesta": {
+        "detail": [
+          {
+            "type": "value_error",
+            "loc": [
+              "body",
+              "nombre"
+            ],
+            "msg": "Value error, Este campo es obligatorio",
+            "input": "   ",
+            "ctx": {
+              "error": {}
+            }
+          }
+        ]
+      },
+      "nota": "nombre en blanco"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "rosa.antinao@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar este emprendimiento"
+      },
+      "nota": "otro anfitrión (Rosa) personaliza"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24",
+      "usuario": "rosa.antinao@example.com",
+      "cuerpo": {
+        "nombre": "Cabañas Lican Ray",
+        "telefono_contacto": "+56 9 5550 1406",
+        "direccion": "Calle Urrutia 455, Lican Ray",
+        "localidad": "Lican Ray",
+        "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+        "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+        "redes": {
+          "instagram": "https://www.instagram.com/cabanas.licanray/",
+          "facebook": "@CabanasLicanRay",
+          "whatsapp": "+56 9 5550 1406",
+          "sitio_web": "cabanaslicanray.cl"
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar este emprendimiento"
+      },
+      "nota": "otro anfitrión (Rosa) edita el perfil"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "valentina.munoz@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 403,
+      "respuesta": {
+        "detail": "No tienes permiso para realizar esta acción"
+      },
+      "nota": "una visitante (Valentina) personaliza"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/personalizacion",
+      "usuario": "(sin sesión)",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 401,
+      "respuesta": {
+        "detail": "No autenticado o sesión expirada"
+      },
+      "nota": "sin sesión"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/999999/personalizacion",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "color_primario": "#1F6F8B",
+        "color_secundario": "#E0A458",
+        "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+        "bloques": {
+          "gastronomia": {
+            "activo": true,
+            "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."
+          },
+          "festividades": {
+            "activo": false,
+            "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."
+          },
+          "normas_visita": {
+            "activo": true,
+            "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."
+          }
+        }
+      },
+      "cabeceras_extra": {},
+      "codigo": 404,
+      "respuesta": {
+        "detail": "Emprendimiento no encontrado"
+      },
+      "nota": "emprendimiento inexistente (999999)"
+    },
+    {
+      "peticion": "GET /api/emprendimientos/999999",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 404,
+      "respuesta": {
+        "detail": "Emprendimiento no encontrado"
+      },
+      "nota": "ficha pública inexistente (999999)"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/portada",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "portada=portada.jpg (image/jpeg, 21 bytes)",
+      "codigo": 415,
+      "respuesta": {
+        "detail": {
+          "campo": "portada",
+          "mensaje": "La foto debe ser JPG, PNG o WebP"
+        }
+      },
+      "nota": "portada que es texto con extensión .jpg"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/foto",
+      "usuario": "luis.paillalef@example.com",
+      "archivo": "foto=grande.png (image/png, 5500008 bytes)",
+      "codigo": 413,
+      "respuesta": {
+        "detail": {
+          "campo": "foto",
+          "mensaje": "La foto no puede superar los 5 MB"
+        }
+      },
+      "nota": "foto de perfil de 5,5 MB (límite 5 MB)"
+    },
+    {
+      "peticion": "PUT /api/emprendimientos/24/portada",
+      "usuario": "rosa.antinao@example.com",
+      "archivo": "portada=portada.png (image/png, 286 bytes)",
+      "codigo": 403,
+      "respuesta": {
+        "detail": "Solo el dueño puede modificar este emprendimiento"
+      },
+      "nota": "otro anfitrión (Rosa) sube la portada"
+    }
+  ],
+  "ejecutado": "2026-12-05T00:49:05"
+}

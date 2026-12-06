@@ -1,0 +1,387 @@
+{
+  "id": "PI-27",
+  "flujo": "A",
+  "hu": "HU14, HU13",
+  "interfaces": "INT-01, INT-02",
+  "prioridad": "Alta",
+  "escenario": "Concurrencia en los últimos cupos",
+  "objetivo": "Dos (o más) solicitudes simultáneas por los últimos cupos de un día no generan sobreventa: solo se acepta la que cabe.",
+  "precondiciones": "Luis crea una experiencia propia del caso (capacidad 4) y abre un día por ronda con sus últimos cupos libres.",
+  "datos": "7 rondas: 5 × (2 visitantes piden 2 personas con 2 cupos libres); 4 visitantes piden 1 persona con 2 cupos; 2 visitantes piden 2 personas con 3 cupos. Visitantes: Valentina, Camila, Diego y Sebastián.",
+  "pasos": "1. Iniciar sesión con todos antes de la ronda. 2. Lanzar las solicitudes en hilos que esperan en una barrera y salen juntas. 3. Medir inicio y fin de cada una. 4. Consultar cupos por la API y reservas y cupos en la BD.",
+  "esperado": "En cada ronda se aceptan solo las solicitudes que caben (1, 1, 1, 1, 1, 2 y 1) con 201; las demás reciben 409 «Esta fecha ya no tiene cupos disponibles. Elige otra» (o «Solo queda 1 cupo para esta fecha»); ningún 5xx; cupos finales = iniciales − aceptadas, iguales en API y BD y nunca negativos; las solicitudes se solapan en el tiempo.",
+  "evidencia": "Por ronda: código, mensaje y tiempos de cada solicitud; cupos por API y BD; reservas y personas en la BD.",
+  "estado": "PASS",
+  "obtenido": "Experiencia #73 (capacidad 4), 7 rondas: R1: 2×2 por 2 cupos → 1 aceptada(s), 1×409; cupos 2 → 0; R2: 2×2 por 2 cupos → 1 aceptada(s), 1×409; cupos 2 → 0; R3: 2×2 por 2 cupos → 1 aceptada(s), 1×409; cupos 2 → 0; R4: 2×2 por 2 cupos → 1 aceptada(s), 1×409; cupos 2 → 0; R5: 2×2 por 2 cupos → 1 aceptada(s), 1×409; cupos 2 → 0; R6: 4×1 por 2 cupos → 2 aceptada(s), 2×409; cupos 2 → 0; R7: 2×2 por 3 cupos → 1 aceptada(s), 1×409; cupos 3 → 1.",
+  "verificaciones": [
+    {
+      "descripcion": "En cada ronda se aceptan solo las solicitudes que caben en los cupos (sin sobreventa)",
+      "ok": true
+    },
+    {
+      "descripcion": "Las solicitudes que no alcanzan reciben 409 con el mensaje de cupos",
+      "ok": true
+    },
+    {
+      "descripcion": "Ninguna respuesta 5xx (no hay choque de transacciones ni cupos negativos)",
+      "ok": true
+    },
+    {
+      "descripcion": "Cupos finales = iniciales − personas aceptadas, iguales en la API y en la BD, nunca negativos",
+      "ok": true
+    },
+    {
+      "descripcion": "BD: una fila por reserva aceptada y personas reservadas = personas aceptadas",
+      "ok": true
+    },
+    {
+      "descripcion": "Las solicitudes de cada ronda se procesaron a la vez (sus tiempos se solapan)",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "senderismo",
+        "titulo": "Salida de prueba de concurrencia",
+        "descripcion": "Experiencia creada por PI-27 para la prueba de concurrencia.",
+        "precio_por_persona": 10000,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray"
+      },
+      "cabeceras_extra": {},
+      "codigo": 201,
+      "respuesta": {
+        "id": 73,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "senderismo",
+        "titulo": "Salida de prueba de concurrencia",
+        "descripcion": "Experiencia creada por PI-27 para la prueba de concurrencia.",
+        "precio_por_persona": 10000.0,
+        "capacidad_maxima": 4,
+        "localidad": "Lican Ray",
+        "latitud": null,
+        "longitud": null,
+        "estado": "activo",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:53.951072Z",
+        "fecha_actualizacion": "2026-12-03T02:55:53.951072Z"
+      },
+      "nota": "preparación: experiencia propia del caso"
+    },
+    {
+      "peticion": "PUT /api/experiencias/73/disponibilidad",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "dias": [
+          {
+            "fecha": "2026-12-22",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-23",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-24",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-25",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-26",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-27",
+            "cupos": 2
+          },
+          {
+            "fecha": "2026-12-28",
+            "cupos": 3
+          }
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": [
+        {
+          "fecha": "2026-12-22",
+          "cupos": 2,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-23",
+          "cupos": 2,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-24",
+          "cupos": 2,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-25",
+          "cupos": 2,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-26",
+          "cupos": 2,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-27",
+          "cupos": 2,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-28",
+          "cupos": 3,
+          "reservados": 0
+        }
+      ],
+      "nota": "preparación: un día por ronda con sus últimos cupos libres"
+    },
+    {
+      "ronda": 1,
+      "fecha": "2026-12-22",
+      "cupos_iniciales": 2,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "valentina.munoz@example.com",
+          "personas": 2,
+          "codigo": 201,
+          "reserva": 52,
+          "mensaje": "",
+          "inicio_ms": 0.3,
+          "fin_ms": 81.2
+        },
+        {
+          "usuario": "camila.rojas@example.com",
+          "personas": 2,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.0,
+          "fin_ms": 78.1
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 0,
+      "cupos_finales_bd": 0,
+      "reservas_activas_bd": 1,
+      "personas_reservadas_bd": 2
+    },
+    {
+      "ronda": 2,
+      "fecha": "2026-12-23",
+      "cupos_iniciales": 2,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "diego.fuentes@example.com",
+          "personas": 2,
+          "codigo": 201,
+          "reserva": 53,
+          "mensaje": "",
+          "inicio_ms": 0.2,
+          "fin_ms": 57.8
+        },
+        {
+          "usuario": "valentina.munoz@example.com",
+          "personas": 2,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.0,
+          "fin_ms": 54.3
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 0,
+      "cupos_finales_bd": 0,
+      "reservas_activas_bd": 1,
+      "personas_reservadas_bd": 2
+    },
+    {
+      "ronda": 3,
+      "fecha": "2026-12-24",
+      "cupos_iniciales": 2,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "camila.rojas@example.com",
+          "personas": 2,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.3,
+          "fin_ms": 29.8
+        },
+        {
+          "usuario": "diego.fuentes@example.com",
+          "personas": 2,
+          "codigo": 201,
+          "reserva": 54,
+          "mensaje": "",
+          "inicio_ms": 0.0,
+          "fin_ms": 17.8
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 0,
+      "cupos_finales_bd": 0,
+      "reservas_activas_bd": 1,
+      "personas_reservadas_bd": 2
+    },
+    {
+      "ronda": 4,
+      "fecha": "2026-12-25",
+      "cupos_iniciales": 2,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "+56955502004",
+          "personas": 2,
+          "codigo": 201,
+          "reserva": 55,
+          "mensaje": "",
+          "inicio_ms": 0.3,
+          "fin_ms": 23.9
+        },
+        {
+          "usuario": "valentina.munoz@example.com",
+          "personas": 2,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.0,
+          "fin_ms": 20.2
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 0,
+      "cupos_finales_bd": 0,
+      "reservas_activas_bd": 1,
+      "personas_reservadas_bd": 2
+    },
+    {
+      "ronda": 5,
+      "fecha": "2026-12-26",
+      "cupos_iniciales": 2,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "camila.rojas@example.com",
+          "personas": 2,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.2,
+          "fin_ms": 20.7
+        },
+        {
+          "usuario": "+56955502004",
+          "personas": 2,
+          "codigo": 201,
+          "reserva": 56,
+          "mensaje": "",
+          "inicio_ms": 0.0,
+          "fin_ms": 23.9
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 0,
+      "cupos_finales_bd": 0,
+      "reservas_activas_bd": 1,
+      "personas_reservadas_bd": 2
+    },
+    {
+      "ronda": 6,
+      "fecha": "2026-12-27",
+      "cupos_iniciales": 2,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "valentina.munoz@example.com",
+          "personas": 1,
+          "codigo": 201,
+          "reserva": 57,
+          "mensaje": "",
+          "inicio_ms": 0.2,
+          "fin_ms": 51.6
+        },
+        {
+          "usuario": "camila.rojas@example.com",
+          "personas": 1,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.3,
+          "fin_ms": 51.5
+        },
+        {
+          "usuario": "diego.fuentes@example.com",
+          "personas": 1,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Esta fecha ya no tiene cupos disponibles. Elige otra",
+          "inicio_ms": 0.5,
+          "fin_ms": 55.3
+        },
+        {
+          "usuario": "+56955502004",
+          "personas": 1,
+          "codigo": 201,
+          "reserva": 58,
+          "mensaje": "",
+          "inicio_ms": 0.0,
+          "fin_ms": 56.0
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 0,
+      "cupos_finales_bd": 0,
+      "reservas_activas_bd": 2,
+      "personas_reservadas_bd": 2
+    },
+    {
+      "ronda": 7,
+      "fecha": "2026-12-28",
+      "cupos_iniciales": 3,
+      "solicitudes_simultaneas": [
+        {
+          "usuario": "valentina.munoz@example.com",
+          "personas": 2,
+          "codigo": 409,
+          "reserva": null,
+          "mensaje": "Solo queda 1 cupo para esta fecha",
+          "inicio_ms": 0.3,
+          "fin_ms": 22.9
+        },
+        {
+          "usuario": "camila.rojas@example.com",
+          "personas": 2,
+          "codigo": 201,
+          "reserva": 59,
+          "mensaje": "",
+          "inicio_ms": 0.0,
+          "fin_ms": 26.5
+        }
+      ],
+      "se_solaparon": true,
+      "cupos_finales_api": 1,
+      "cupos_finales_bd": 1,
+      "reservas_activas_bd": 1,
+      "personas_reservadas_bd": 2
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:57"
+}

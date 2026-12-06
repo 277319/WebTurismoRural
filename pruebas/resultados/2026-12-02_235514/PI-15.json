@@ -1,0 +1,310 @@
+{
+  "id": "PI-15",
+  "flujo": "—",
+  "hu": "HU10, HU11, HU21",
+  "interfaces": "INT-01",
+  "prioridad": "Baja",
+  "escenario": "Regresión",
+  "objetivo": "Tras los casos anteriores, la web, el proxy y el catálogo siguen funcionando.",
+  "precondiciones": "App en marcha.",
+  "datos": "Rutas /, /mis-reservas, /api/health, /api/docs; filtro localidad=Curarrehue.",
+  "pasos": "1. GET / y /mis-reservas en nginx. 2. GET /api/health y /api/docs. 3. GET /api/experiencias?localidad=Curarrehue.",
+  "esperado": "HTML de la SPA en ambas rutas; salud «ok» con la base conectada; Swagger 200; el filtro solo devuelve experiencias de Curarrehue.",
+  "evidencia": "Códigos HTTP, tipo de contenido y listado filtrado.",
+  "estado": "PASS",
+  "obtenido": "/ → 200; /mis-reservas → 200; /api/health → 200 {'status': 'ok', 'base_de_datos': 'conectada'}; /api/docs → 200; filtro Curarrehue → 6 experiencias, todas de Curarrehue: True.",
+  "verificaciones": [
+    {
+      "descripcion": "Inicio servido por nginx (HTML de la SPA)",
+      "ok": true
+    },
+    {
+      "descripcion": "Ruta interna /mis-reservas devuelve la SPA (no 404)",
+      "ok": true
+    },
+    {
+      "descripcion": "/api/health a través del proxy: base conectada",
+      "ok": true
+    },
+    {
+      "descripcion": "Swagger accesible en /api/docs",
+      "ok": true
+    },
+    {
+      "descripcion": "Filtro por localidad: solo Curarrehue",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "GET / (nginx)",
+      "codigo": 200,
+      "content_type": "text/html",
+      "respuesta": "<!doctype html>\n<html lang=\"es\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/"
+    },
+    {
+      "peticion": "GET /mis-reservas (nginx)",
+      "codigo": 200,
+      "content_type": "text/html",
+      "respuesta": "<!doctype html>\n<html lang=\"es\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"/"
+    },
+    {
+      "peticion": "GET /api/health",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "status": "ok",
+        "base_de_datos": "conectada"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/docs (nginx)",
+      "codigo": 200,
+      "content_type": "text/html; charset=utf-8",
+      "respuesta": "\n    <!DOCTYPE html>\n    <html>\n    <head>\n    <link type=\"text/css\" rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm"
+    },
+    {
+      "peticion": "GET /api/experiencias?localidad=Curarrehue",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "items": [
+          {
+            "id": 56,
+            "emprendimiento_id": 13,
+            "emprendimiento": {
+              "id": 13,
+              "nombre": "Refugio Rural Los Coigües",
+              "foto_url": "/uploads/emprendimientos/2882a14d385f4c4fa0887e0e3461f32f.webp"
+            },
+            "tipo": "hospedaje",
+            "titulo": "Cabaña junto al río Maichín",
+            "descripcion": "Cabaña de madera nativa para hasta cuatro personas, a pasos del río y rodeada de bosque. Tiene estufa a leña, cocina equipada y una terraza con vista al volcán Lanín.\n\nLlegada desde las 15:00 y salida hasta las 11:00.\nIncluye leña, ropa de cama y desayuno de campo con pan amasado.",
+            "precio_por_persona": 28000.0,
+            "capacidad_maxima": 4,
+            "localidad": "Curarrehue",
+            "latitud": -39.3567,
+            "longitud": -71.5915,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 169,
+                "url": "/uploads/experiencias/60aa0e5c18e74e32b5a7084fd4ba254e.webp",
+                "orden": 0
+              },
+              {
+                "id": 170,
+                "url": "/uploads/experiencias/87b0220708534217944bcc4befc3fa1b.webp",
+                "orden": 1
+              },
+              {
+                "id": 171,
+                "url": "/uploads/experiencias/aa8a79bbb4a1434183f463ea86dba3a6.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+            "fecha_actualizacion": "2026-12-03T02:54:54.443617Z"
+          },
+          {
+            "id": 53,
+            "emprendimiento_id": 13,
+            "emprendimiento": {
+              "id": 13,
+              "nombre": "Refugio Rural Los Coigües",
+              "foto_url": "/uploads/emprendimientos/2882a14d385f4c4fa0887e0e3461f32f.webp"
+            },
+            "tipo": "artesania",
+            "titulo": "Taller de telar mapuche",
+            "descripcion": "Doña Rosa enseña los primeros pasos del witral (telar mapuche): preparar la urdimbre, tejer una trarilonko (faja) sencilla y conocer el significado de sus diseños.\n\nDuración: 3 horas.\nIncluye materiales; te llevas tu tejido.",
+            "precio_por_persona": 22000.0,
+            "capacidad_maxima": 6,
+            "localidad": "Curarrehue",
+            "latitud": -39.3601,
+            "longitud": -71.5893,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 160,
+                "url": "/uploads/experiencias/3370ac71ba86456d8ceff2c4ca53f396.webp",
+                "orden": 0
+              },
+              {
+                "id": 161,
+                "url": "/uploads/experiencias/edf87d2d361645babbee5ba8ed477742.webp",
+                "orden": 1
+              },
+              {
+                "id": 162,
+                "url": "/uploads/experiencias/68ea2efb5b0640328c47e8c2887753e3.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+            "fecha_actualizacion": "2026-12-03T02:54:54.443617Z"
+          },
+          {
+            "id": 52,
+            "emprendimiento_id": 13,
+            "emprendimiento": {
+              "id": 13,
+              "nombre": "Refugio Rural Los Coigües",
+              "foto_url": "/uploads/emprendimientos/2882a14d385f4c4fa0887e0e3461f32f.webp"
+            },
+            "tipo": "agroturismo",
+            "titulo": "Un día en la huerta y el invernadero",
+            "descripcion": "Acompáñanos en las tareas de la mañana: cosechar, regar el invernadero y alimentar a las gallinas. Te llevas una bolsa con verduras de la temporada.\n\nIdeal para familias con niños.",
+            "precio_por_persona": 0.0,
+            "capacidad_maxima": 15,
+            "localidad": "Curarrehue",
+            "latitud": null,
+            "longitud": null,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 157,
+                "url": "/uploads/experiencias/19e94241d31642e782614c62d15ea76e.webp",
+                "orden": 0
+              },
+              {
+                "id": 158,
+                "url": "/uploads/experiencias/89247303d1254c8b8f9c921e77c81f94.webp",
+                "orden": 1
+              },
+              {
+                "id": 159,
+                "url": "/uploads/experiencias/816f46f8cfb345eba8c55554c9cdbdd0.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+            "fecha_actualizacion": "2026-12-03T02:54:54.443617Z"
+          },
+          {
+            "id": 51,
+            "emprendimiento_id": 13,
+            "emprendimiento": {
+              "id": 13,
+              "nombre": "Refugio Rural Los Coigües",
+              "foto_url": "/uploads/emprendimientos/2882a14d385f4c4fa0887e0e3461f32f.webp"
+            },
+            "tipo": "gastronomia",
+            "titulo": "Cocina de fogón: catuto y sopaipillas",
+            "descripcion": "Aprende a preparar catuto (pan de trigo mote), sopaipillas y pebre en la cocina de fogón de la familia. Al final compartimos la mesa con lo que cocinamos.\n\nDuración: 2 horas y media.\nAvísanos si tienes alguna restricción alimentaria.",
+            "precio_por_persona": 18000.0,
+            "capacidad_maxima": 12,
+            "localidad": "Curarrehue",
+            "latitud": -39.3589,
+            "longitud": -71.5878,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 154,
+                "url": "/uploads/experiencias/123bd1fd728048a68cd63ad43f747773.webp",
+                "orden": 0
+              },
+              {
+                "id": 155,
+                "url": "/uploads/experiencias/2c085d2e33e24d21b2a7a6d2279b54e0.webp",
+                "orden": 1
+              },
+              {
+                "id": 156,
+                "url": "/uploads/experiencias/e755f4230a28479299ba6ec70d5d3915.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+            "fecha_actualizacion": "2026-12-03T02:54:54.443617Z"
+          },
+          {
+            "id": 50,
+            "emprendimiento_id": 13,
+            "emprendimiento": {
+              "id": 13,
+              "nombre": "Refugio Rural Los Coigües",
+              "foto_url": "/uploads/emprendimientos/2882a14d385f4c4fa0887e0e3461f32f.webp"
+            },
+            "tipo": "cabalgata",
+            "titulo": "Cabalgata por el valle del río Maichín",
+            "descripcion": "Recorrido a caballo por potreros y vados del río Maichín, con parada para tomar mate junto al fogón.\n\nNo se necesita experiencia: elegimos un caballo manso para cada visitante.\nEdad mínima: 8 años. Duración: 3 horas.",
+            "precio_por_persona": 35000.0,
+            "capacidad_maxima": 6,
+            "localidad": "Curarrehue",
+            "latitud": -39.3478,
+            "longitud": -71.5702,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 151,
+                "url": "/uploads/experiencias/ee27f0ba1b6f4b44acb57912108d044b.webp",
+                "orden": 0
+              },
+              {
+                "id": 152,
+                "url": "/uploads/experiencias/3a845762b5014b8d85937cea2fe3f970.webp",
+                "orden": 1
+              },
+              {
+                "id": 153,
+                "url": "/uploads/experiencias/40da9aefd6c248fc8bac2de438c0c0ad.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+            "fecha_actualizacion": "2026-12-03T02:54:54.443617Z"
+          },
+          {
+            "id": 49,
+            "emprendimiento_id": 13,
+            "emprendimiento": {
+              "id": 13,
+              "nombre": "Refugio Rural Los Coigües",
+              "foto_url": "/uploads/emprendimientos/2882a14d385f4c4fa0887e0e3461f32f.webp"
+            },
+            "tipo": "senderismo",
+            "titulo": "Sendero al mirador del volcán Lanín",
+            "descripcion": "Caminata de dificultad media por bosque de coigües y lengas hasta un mirador natural con vista al volcán Lanín.\n\nDuración: 5 horas (ida y vuelta).\nIncluye: guía local, colación y bastones.\nLleva: agua, cortaviento y protector solar.",
+            "precio_por_persona": 25000.0,
+            "capacidad_maxima": 10,
+            "localidad": "Curarrehue",
+            "latitud": -39.3712,
+            "longitud": -71.5541,
+            "estado": "activo",
+            "fotos": [
+              {
+                "id": 148,
+                "url": "/uploads/experiencias/90521302cc5b4d14826182d66ae8b3b1.webp",
+                "orden": 0
+              },
+              {
+                "id": 149,
+                "url": "/uploads/experiencias/cd3fef09a89a4b0db54451f1a4a48649.webp",
+                "orden": 1
+              },
+              {
+                "id": 150,
+                "url": "/uploads/experiencias/426d2f5bffa4496aa85c0d7e413f2b1f.webp",
+                "orden": 2
+              }
+            ],
+            "fecha_creacion": "2026-12-03T02:54:54.443617Z",
+            "fecha_actualizacion": "2026-12-03T02:54:54.443617Z"
+          }
+        ],
+        "total": 6,
+        "pagina": 1,
+        "por_pagina": 12,
+        "paginas": 1
+      },
+      "nota": ""
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:33"
+}

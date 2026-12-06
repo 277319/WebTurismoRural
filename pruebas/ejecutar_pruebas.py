@@ -1,7 +1,7 @@
 """
 Pruebas de integración y validación (taller Semana 13).
 
-Ejecuta los casos PI-01 a PI-15 contra la app levantada con Docker Compose y guarda la evidencia
+Ejecuta los casos PI-01 a PI-15 y PI-19 a PI-27 contra la app levantada con Docker Compose y guarda la evidencia
 de cada uno: peticiones y respuestas HTTP, consultas a PostgreSQL y correos recibidos en Mailpit.
 Un caso es PASS solo si la respuesta Y el efecto en el componente conectado son los esperados.
 
@@ -19,12 +19,16 @@ Resultado: pruebas/resultados/<fecha-hora>/ con resumen.json, bitacora.md y PI-X
 import argparse
 import json
 import os
+import struct
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+import uuid
+import zlib
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -36,7 +40,9 @@ CAMILA = "camila.rojas@example.com"
 DIEGO = "diego.fuentes@example.com"
 ROSA = "rosa.antinao@example.com"
 JUAN_CARLOS = "juancarlos.millalonco@example.com"
+LUIS = "luis.paillalef@example.com"
 CORREO_SEBASTIAN = "sebastian.torres@example.com"
+TELEFONO_SEBASTIAN = "+56955502004"
 
 SENDERO = "Sendero al mirador del volcán Lanín"
 PESCA = "Pesca con mosca en el río Trancura"
@@ -44,6 +50,9 @@ COCINA = "Cocina de fogón: catuto y sopaipillas"
 CABALGATA = "Cabalgata por el valle del río Maichín"
 PALAFITO = "Palafito sobre el canal"
 HUERTA = "Un día en la huerta y el invernadero"
+LICAN_RAY = "Cabañas Lican Ray"  # emprendimiento de Luis, sin experiencias en datos_demo
+PASEO = "Paseo en bote por el lago Calafquén"  # experiencia que publica PI-22
+CONCURRENCIA = "Salida de prueba de concurrencia"  # experiencia propia de PI-27
 
 
 def leer_env() -> dict[str, str]:
@@ -59,8 +68,10 @@ def leer_env() -> dict[str, str]:
 
 
 ENV = leer_env()
-WEB = os.environ.get("WEB_URL", f"http://localhost:{ENV.get('WEB_PORT', '8080')}")
-MAILPIT = os.environ.get("MAILPIT_URL", f"http://localhost:{ENV.get('MAIL_UI_PORT', '8025')}")
+# 127.0.0.1 y no "localhost": compose.yaml publica los puertos solo en IPv4 y en Windows "localhost" prueba
+# primero ::1, que tarda ~2 s en fallar. Ese retraso falsearía los tiempos de la prueba de concurrencia (PI-27)
+WEB = os.environ.get("WEB_URL", f"http://127.0.0.1:{ENV.get('WEB_PORT', '8080')}")
+MAILPIT = os.environ.get("MAILPIT_URL", f"http://127.0.0.1:{ENV.get('MAIL_UI_PORT', '8025')}")
 
 
 # --- Acceso a los componentes -------------------------------------------------------------------
@@ -137,6 +148,65 @@ def total_reservas() -> int:
     return int(uno("SELECT count(*) FROM reservas"))
 
 
+def descargar(ruta: str) -> tuple[int, bytes, str]:
+    """GET binario por nginx (las fotos se sirven en /api/uploads/...)."""
+    try:
+        with urllib.request.urlopen(f"{WEB}{ruta}", timeout=30) as r:
+            return r.status, r.read(), r.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers.get("Content-Type", "")
+
+
+def en_backend(codigo: str, *args: str) -> str:
+    """Ejecuta Python dentro del contenedor backend (Pillow y la ruta de uploads solo existen ahí)."""
+    return subprocess.run(["docker", "compose", "exec", "-T", "backend", "python", "-c", codigo, *args],
+                          cwd=RAIZ, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+
+
+def archivos_en_disco(carpeta: str) -> int:
+    return int(en_backend("import sys; from pathlib import Path; from app.core.config import settings; "
+                          "d = Path(settings.UPLOADS_DIR) / sys.argv[1]; print(len(list(d.glob('*'))) if d.exists() else 0)",
+                          carpeta))
+
+
+def formato_en_disco(url: str) -> tuple[str, int, int]:
+    """Formato y medidas de una foto de experiencia tal como quedó guardada."""
+    formato, ancho, alto = en_backend(
+        "import sys; from pathlib import Path; from PIL import Image; from app.core.config import settings\n"
+        "with Image.open(Path(settings.UPLOADS_DIR) / 'experiencias' / Path(sys.argv[1]).name) as i: print(i.format, *i.size)",
+        url).split()
+    return formato, int(ancho), int(alto)
+
+
+def png(ancho: int, alto: int, color: tuple[int, int, int]) -> bytes:
+    """PNG de un solo color generado con la biblioteca estándar (no hace falta Pillow en el equipo de pruebas)."""
+    def bloque(tipo: bytes, datos: bytes) -> bytes:
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
+    filas = (b"\x00" + bytes(color) * ancho) * alto
+    return (b"\x89PNG\r\n\x1a\n" + bloque(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, 2, 0, 0, 0))
+            + bloque(b"IDAT", zlib.compress(filas, 9)) + bloque(b"IEND", b""))
+
+
+def multipart(campo: str, nombre: str, contenido: bytes, tipo: str) -> tuple[bytes, str]:
+    limite = uuid.uuid4().hex
+    cuerpo = (f'--{limite}\r\nContent-Disposition: form-data; name="{campo}"; filename="{nombre}"\r\n'
+              f"Content-Type: {tipo}\r\n\r\n").encode() + contenido + f"\r\n--{limite}--\r\n".encode()
+    return cuerpo, f"multipart/form-data; boundary={limite}"
+
+
+def dia(desde_hoy: int) -> str:
+    return (date.today() + timedelta(days=desde_hoy)).isoformat()
+
+
+def emprendimiento_de(correo: str, nombre: str | None = None) -> int:
+    filtro = f" AND e.nombre = {sql_texto(nombre)}" if nombre else ""
+    valor = uno(f"SELECT e.id FROM emprendimientos e JOIN usuarios u ON u.id = e.usuario_id "
+                f"WHERE u.correo = {sql_texto(correo)}{filtro} ORDER BY e.id LIMIT 1")
+    if not valor:
+        raise Bloqueado(f"No hay emprendimiento de {correo}" + (f" llamado «{nombre}»" if nombre else ""))
+    return int(valor)
+
+
 # --- Registro de un caso ------------------------------------------------------------------------
 
 
@@ -167,6 +237,18 @@ class Caso:
         self.pasos.append({
             "peticion": f"{metodo} /api{ruta}", "usuario": como or "(sin sesión)", "cuerpo": cuerpo if crudo is None else crudo.decode(),
             "cabeceras_extra": cabeceras or {}, "codigo": codigo, "respuesta": resumen, "nota": nota,
+        })
+        return codigo, respuesta
+
+    def subir(self, metodo: str, ruta: str, campo: str, nombre: str, contenido: bytes, tipo: str, como: str | None = None, nota=""):
+        """Envía un archivo como multipart/form-data; en la evidencia queda su nombre y tamaño, no los bytes."""
+        cuerpo, content_type = multipart(campo, nombre, contenido, tipo)
+        token = self.token(como) if como else None
+        codigo, respuesta, _ = http(metodo, f"{WEB}/api{ruta}", token=token, cabeceras={"Content-Type": content_type}, crudo=cuerpo)
+        self.pasos.append({
+            "peticion": f"{metodo} /api{ruta}", "usuario": como or "(sin sesión)",
+            "archivo": f"{campo}={nombre} ({tipo}, {len(contenido)} bytes)", "codigo": codigo,
+            "respuesta": respuesta if not isinstance(respuesta, str) else respuesta[:300], "nota": nota,
         })
         return codigo, respuesta
 
@@ -546,6 +628,454 @@ def pi_15(c: Caso):
           f"filtro Curarrehue → {len(items)} experiencias, todas de Curarrehue: {all(x['localidad'] == 'Curarrehue' for x in items)}.")
 
 
+# --- Flujo C: personalizar el emprendimiento y publicar la oferta -------------------------------
+
+PERFIL_LICAN_RAY = {
+    "nombre": LICAN_RAY, "telefono_contacto": "+56 9 5550 1406", "direccion": "Calle Urrutia 455, Lican Ray", "localidad": "Lican Ray",
+    "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+    "historia": "La familia Paillalef recibe visitantes desde 1998.\nHoy la tercera generación mantiene las cabañas y guía los paseos por el lago.",
+    "redes": {"instagram": "https://www.instagram.com/cabanas.licanray/", "facebook": "@CabanasLicanRay",
+              "whatsapp": "+56 9 5550 1406", "sitio_web": "cabanaslicanray.cl"},
+}
+REDES_NORMALIZADAS = {"instagram": "cabanas.licanray", "facebook": "CabanasLicanRay",
+                      "whatsapp": "+56955501406", "sitio_web": "https://cabanaslicanray.cl"}
+PERSONALIZACION_LICAN_RAY = {
+    "color_primario": "#1F6F8B", "color_secundario": "#E0A458",
+    "relato_comunidad": "Somos parte de la comunidad lafkenche del Calafquén: el lago marca nuestras estaciones y nuestras fiestas.",
+    "bloques": {
+        "gastronomia": {"activo": True, "contenido": "Desayuno con kuchen de murta y pan amasado en horno de barro."},
+        "festividades": {"activo": False, "contenido": "Fiesta costumbrista de Lican Ray, cada febrero."},
+        "normas_visita": {"activo": True, "contenido": "Silencio desde las 23:00 y sin fogatas fuera del quincho."},
+    },
+}
+
+
+def huella_emprendimiento(emp: int) -> str:
+    """md5 de la fila completa (incluye fecha_actualizacion): cambia con cualquier modificación."""
+    return uno(f"SELECT md5(e::text) FROM emprendimientos e WHERE id = {emp}")
+
+
+def pi_19(c: Caso):
+    emp = emprendimiento_de(LUIS, LICAN_RAY)
+    ESTADO["emp_luis"] = emp
+    _, mios = c.api("GET", "/emprendimientos/mios", como=LUIS)
+    antes = uno(f"SELECT fecha_actualizacion FROM emprendimientos WHERE id = {emp}")
+    codigo, r = c.api("PUT", f"/emprendimientos/{emp}", PERFIL_LICAN_RAY, como=LUIS)
+    c.ver("Luis ve su emprendimiento en «Mis emprendimientos»", any(e["id"] == emp for e in mios))
+    c.ver("HTTP 200 al guardar el perfil", codigo == 200)
+    if codigo != 200:
+        c.obs(f"Guardar perfil → {codigo} «{mensaje(r)}».")
+        return
+    codigo2, publico = c.api("GET", f"/emprendimientos/{emp}", nota="página pública, sin sesión")
+    c3, html, tipo = c.web(f"/emprendimientos/{emp}")
+    fila = c.bd("Perfil guardado", f"SELECT telefono_contacto, redes->>'instagram', redes->>'sitio_web', "
+                                   f"position(E'\\n' in historia) > 0, fecha_actualizacion > {sql_texto(antes)}::timestamptz "
+                                   f"FROM emprendimientos WHERE id = {emp}")[0]
+    c.ver("Teléfono y redes normalizados (@usuario/URL → usuario; sitio web con https://)",
+          r["telefono_contacto"] == "+56955501406" and r["redes"] == REDES_NORMALIZADAS)
+    c.ver("La historia conserva el salto de línea", r["historia"] == PERFIL_LICAN_RAY["historia"] and fila[3] == "t")
+    c.ver("Ficha pública sin sesión: HTTP 200 con la descripción y las redes nuevas",
+          codigo2 == 200 and publico["descripcion"] == PERFIL_LICAN_RAY["descripcion"] and publico["redes"] == REDES_NORMALIZADAS)
+    c.ver("La ruta /emprendimientos/{id} de la SPA responde (no 404)", c3 == 200 and 'id="root"' in html)
+    c.ver("Fila actualizada en la BD (redes y fecha de actualización)",
+          fila[0] == "+56955501406" and fila[1] == "cabanas.licanray" and fila[2] == "https://cabanaslicanray.cl" and fila[4] == "t")
+    c.obs(f"Emprendimiento #{emp}: guardar → {codigo}; redes guardadas {r['redes']}; ficha pública → {codigo2}; "
+          f"SPA /emprendimientos/{emp} → {c3}; BD: teléfono {fila[0]}, instagram {fila[1]}, sitio {fila[2]}.")
+
+
+def pi_20(c: Caso):
+    emp = ESTADO.get("emp_luis") or emprendimiento_de(LUIS, LICAN_RAY)
+    portada_demo = uno(f"SELECT portada_url FROM emprendimientos WHERE id = {emp}")
+    codigo, r = c.api("PUT", f"/emprendimientos/{emp}/personalizacion", PERSONALIZACION_LICAN_RAY, como=LUIS)
+    c.ver("Personalización: HTTP 200", codigo == 200)
+    if codigo != 200:
+        c.obs(f"Personalizar → {codigo} «{mensaje(r)}».")
+        return
+    bloques = r["bloques"]
+    c.ver("Colores guardados en minúsculas (#1f6f8b / #e0a458)", r["color_primario"] == "#1f6f8b" and r["color_secundario"] == "#e0a458")
+    c.ver("Bloques: gastronomía y normas activos; festividades inactivo pero conserva su texto",
+          bloques["gastronomia"]["activo"] and bloques["normas_visita"]["activo"] and not bloques["festividades"]["activo"]
+          and bloques["festividades"]["contenido"] == PERSONALIZACION_LICAN_RAY["bloques"]["festividades"]["contenido"])
+
+    portada1 = png(1800, 600, (31, 111, 139))
+    c1, r1 = c.subir("PUT", f"/emprendimientos/{emp}/portada", "portada", "portada.png", portada1, "image/png", como=LUIS)
+    url1 = r1.get("portada_url") if c1 == 200 else None
+    d1, bytes1, tipo1 = descargar(f"/api{url1}") if url1 else (0, b"", "")
+    d_demo = descargar(f"/api{portada_demo}")[0] if portada_demo else 404
+    perfil = png(400, 400, (224, 164, 88))
+    c2, r2 = c.subir("PUT", f"/emprendimientos/{emp}/foto", "foto", "perfil.png", perfil, "image/png", como=LUIS)
+    d2 = descargar(f"/api{r2['foto_url']}")[0] if c2 == 200 and r2.get("foto_url") else 0
+    c3, r3 = c.subir("PUT", f"/emprendimientos/{emp}/portada", "portada", "portada2.png", png(1800, 600, (71, 112, 46)), "image/png",
+                     como=LUIS, nota="reemplazar la portada")
+    url2 = r3.get("portada_url") if c3 == 200 else None
+    d_url1 = descargar(f"/api{url1}")[0] if url1 else 0
+    c4, r4 = c.api("DELETE", f"/emprendimientos/{emp}/portada", como=LUIS, nota="quitar la portada")
+    d_url2 = descargar(f"/api{url2}")[0] if url2 else 0
+    codigo5, publico = c.api("GET", f"/emprendimientos/{emp}", nota="página pública, sin sesión")
+    fila = c.bd("Personalización guardada", f"SELECT color_primario, color_secundario, bloques->'festividades'->>'activo', "
+                                            f"portada_url IS NULL, foto_perfil FROM emprendimientos WHERE id = {emp}")[0]
+    c.ver("Portada subida: HTTP 200 y servida por nginx en /api/uploads como image/png, idéntica a la enviada",
+          c1 == 200 and url1 and url1.startswith("/uploads/emprendimientos/") and d1 == 200 and "image/png" in tipo1 and bytes1 == portada1)
+    c.ver("La portada anterior (de datos_demo) se borra del disco: HTTP 404", d_demo == 404)
+    c.ver("Foto de perfil: HTTP 200 y servida (200)", c2 == 200 and d2 == 200)
+    c.ver("Reemplazar la portada: nueva URL y la anterior da 404", c3 == 200 and url2 and url2 != url1 and d_url1 == 404)
+    c.ver("Quitar la portada: portada_url null y el archivo da 404", c4 == 200 and r4.get("portada_url") is None and d_url2 == 404)
+    c.ver("Ficha pública y BD con colores, bloques y sin portada",
+          codigo5 == 200 and publico["color_primario"] == "#1f6f8b" and publico["relato_comunidad"] == PERSONALIZACION_LICAN_RAY["relato_comunidad"]
+          and fila[0] == "#1f6f8b" and fila[1] == "#e0a458" and fila[2] == "false" and fila[3] == "t")
+    c.obs(f"Personalizar → {codigo} (colores {r['color_primario']}/{r['color_secundario']}); portada → {c1}, servida {d1} {tipo1}, "
+          f"bytes idénticos: {bytes1 == portada1}; portada de datos_demo tras reemplazarla → {d_demo}; foto de perfil → {c2}, servida {d2}; "
+          f"reemplazo → {c3}, la anterior → {d_url1}; quitar → {c4}, archivo → {d_url2}; "
+          f"BD: {fila[0]}/{fila[1]}, festividades activo={fila[2]}, sin portada: {fila[3] == 't'}.")
+
+
+def pi_21(c: Caso):
+    emp = ESTADO.get("emp_luis") or emprendimiento_de(LUIS, LICAN_RAY)
+    huella, archivos = huella_emprendimiento(emp), archivos_en_disco("emprendimientos")
+    base = PERSONALIZACION_LICAN_RAY
+    bloques_mal = {**base["bloques"], "gastronomia": {"activo": True, "contenido": "  "}}
+    variantes = [
+        ("color con nombre («rojo»)", "PUT", f"/emprendimientos/{emp}/personalizacion", {**base, "color_primario": "rojo"}, LUIS, 422, "El color debe tener el formato #rrggbb"),
+        ("color con código CSS inyectado", "PUT", f"/emprendimientos/{emp}/personalizacion", {**base, "color_secundario": "#fff;background:url(x)"}, LUIS, 422, "#rrggbb"),
+        ("bloque activo sin contenido", "PUT", f"/emprendimientos/{emp}/personalizacion", {**base, "bloques": bloques_mal}, LUIS, 422, "Escribe el contenido o desactiva este bloque"),
+        ("campo no permitido («fuente»)", "PUT", f"/emprendimientos/{emp}/personalizacion", {**base, "fuente": "Comic Sans"}, LUIS, 422, "fuente"),
+        ("teléfono de 3 dígitos", "PUT", f"/emprendimientos/{emp}", {**PERFIL_LICAN_RAY, "telefono_contacto": "123"}, LUIS, 422, "El teléfono debe tener entre 8 y 15 dígitos"),
+        ("sitio web «javascript:alert(1)»", "PUT", f"/emprendimientos/{emp}", {**PERFIL_LICAN_RAY, "redes": {"sitio_web": "javascript:alert(1)"}}, LUIS, 422, "La dirección del sitio web no es válida"),
+        ("usuario de Instagram con espacios", "PUT", f"/emprendimientos/{emp}", {**PERFIL_LICAN_RAY, "redes": {"instagram": "cabañas lican ray"}}, LUIS, 422, "Usuario de Instagram no válido"),
+        ("nombre en blanco", "PUT", f"/emprendimientos/{emp}", {**PERFIL_LICAN_RAY, "nombre": "   "}, LUIS, 422, "Este campo es obligatorio"),
+        ("otro anfitrión (Rosa) personaliza", "PUT", f"/emprendimientos/{emp}/personalizacion", base, ROSA, 403, "Solo el dueño puede modificar este emprendimiento"),
+        ("otro anfitrión (Rosa) edita el perfil", "PUT", f"/emprendimientos/{emp}", PERFIL_LICAN_RAY, ROSA, 403, "Solo el dueño puede modificar este emprendimiento"),
+        ("una visitante (Valentina) personaliza", "PUT", f"/emprendimientos/{emp}/personalizacion", base, VALENTINA, 403, ""),
+        ("sin sesión", "PUT", f"/emprendimientos/{emp}/personalizacion", base, None, 401, ""),
+        ("emprendimiento inexistente (999999)", "PUT", "/emprendimientos/999999/personalizacion", base, LUIS, 404, "Emprendimiento no encontrado"),
+        ("ficha pública inexistente (999999)", "GET", "/emprendimientos/999999", None, None, 404, "Emprendimiento no encontrado"),
+    ]
+    detalles = []
+    for nombre, metodo, ruta, cuerpo, como, esperado, texto in variantes:
+        codigo, r = c.api(metodo, ruta, cuerpo, como=como, nota=nombre)
+        c.ver(f"{nombre}: HTTP {esperado}" + (f" con «{texto}»" if texto else ""), codigo == esperado and texto in mensaje(r))
+        detalles.append(f"{nombre} → {codigo}")
+    archivos_mal = [
+        ("portada que es texto con extensión .jpg", "portada", "portada.jpg", b"esto no es una imagen", "image/jpeg", LUIS, 415, "La foto debe ser JPG, PNG o WebP"),
+        ("foto de perfil de 5,5 MB (límite 5 MB)", "foto", "grande.png", b"\x89PNG\r\n\x1a\n" + bytes(5_500_000), "image/png", LUIS, 413, "La foto no puede superar los 5 MB"),
+        ("otro anfitrión (Rosa) sube la portada", "portada", "portada.png", png(300, 100, (200, 0, 0)), "image/png", ROSA, 403, "Solo el dueño puede modificar este emprendimiento"),
+    ]
+    for nombre, campo, archivo, contenido, tipo, como, esperado, texto in archivos_mal:
+        ruta = f"/emprendimientos/{emp}/{'portada' if campo == 'portada' else 'foto'}"
+        codigo, r = c.subir("PUT", ruta, campo, archivo, contenido, tipo, como=como, nota=nombre)
+        c.ver(f"{nombre}: HTTP {esperado} con «{texto}»", codigo == esperado and texto in mensaje(r))
+        detalles.append(f"{nombre} → {codigo}")
+    huella_despues, archivos_despues = huella_emprendimiento(emp), archivos_en_disco("emprendimientos")
+    c.ver("El emprendimiento queda intacto (misma huella md5 de la fila)", huella_despues == huella)
+    c.ver("No quedan archivos nuevos en uploads/emprendimientos", archivos_despues == archivos)
+    c.obs("; ".join(detalles) + f"; fila sin cambios: {huella_despues == huella}; archivos {archivos} → {archivos_despues}.")
+
+
+def cuerpo_paseo(emp: int, **cambios) -> dict:
+    return {"emprendimiento_id": emp, "tipo": "acuatica", "titulo": PASEO,
+            "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+            "precio_por_persona": 15000, "capacidad_maxima": 6, "localidad": "Lican Ray",
+            "latitud": -39.4906, "longitud": -72.1597, **cambios}
+
+
+def pi_22(c: Caso):
+    emp = ESTADO.get("emp_luis") or emprendimiento_de(LUIS, LICAN_RAY)
+    antes = int(uno("SELECT count(*) FROM experiencias"))
+    codigo, r = c.api("POST", "/experiencias", cuerpo_paseo(emp), como=LUIS)
+    c.ver("HTTP 201, estado activo y sin fotos", codigo == 201 and r.get("estado") == "activo" and r.get("fotos") == [])
+    if codigo != 201:
+        c.obs(f"Publicar → {codigo} «{mensaje(r)}».")
+        return
+    exp = r["id"]
+    ESTADO.update(paseo=exp, emp_luis=emp)
+    dias = [{"fecha": dia(3), "cupos": 6}, {"fecha": dia(4), "cupos": 6}, {"fecha": dia(5), "cupos": 4}]
+    c2, r2 = c.api("PUT", f"/experiencias/{exp}/disponibilidad", {"dias": dias}, como=LUIS)
+    _, mias = c.api("GET", "/experiencias/mias", como=LUIS)
+    _, catalogo = c.api("GET", "/experiencias?localidad=lican%20ray&por_pagina=50", nota="búsqueda en minúsculas")
+    c3, detalle = c.api("GET", f"/experiencias/{exp}", nota="ficha pública, sin sesión")
+    publico = cupos(exp)
+    fila = c.bd("Experiencia publicada", f"SELECT e.estado, e.emprendimiento_id, e.capacidad_maxima, count(d.id) "
+                                         f"FROM experiencias e LEFT JOIN disponibilidad_experiencia d ON d.experiencia_id = e.id "
+                                         f"WHERE e.id = {exp} GROUP BY e.id")[0]
+    propia = next((x for x in mias if x["id"] == exp), None)
+    c.ver("Disponibilidad guardada: HTTP 200 con 3 días", c2 == 200 and len(r2) == 3)
+    c.ver("Aparece en «Mis experiencias» sin reservas pendientes", propia is not None and propia["reservas_pendientes"] == 0)
+    c.ver("Aparece en el catálogo público al buscar «lican ray»", any(x["id"] == exp for x in catalogo.get("items", [])))
+    c.ver("Ficha pública: HTTP 200 con el emprendimiento y las coordenadas del mapa",
+          c3 == 200 and detalle["emprendimiento"]["nombre"] == LICAN_RAY and detalle["latitud"] == -39.4906)
+    c.ver("El calendario público muestra los 3 días con sus cupos", publico == {d["fecha"]: d["cupos"] for d in dias})
+    c.ver("Una experiencia más en la BD, activa, del emprendimiento de Luis, con 3 días abiertos",
+          int(uno("SELECT count(*) FROM experiencias")) == antes + 1 and fila == ["activo", str(emp), "6", "3"])
+    c.obs(f"Experiencia #{exp} «{PASEO}» → {codigo} activa; disponibilidad → {c2} {publico}; en catálogo: "
+          f"{any(x['id'] == exp for x in catalogo.get('items', []))}; ficha pública → {c3}; BD: {fila}.")
+
+
+def pi_23(c: Caso):
+    if "paseo" not in ESTADO:
+        raise Bloqueado("PI-22 no publicó la experiencia")
+    emp, exp = ESTADO["emp_luis"], ESTADO["paseo"]
+    emp_rosa = emprendimiento_de(ROSA)
+    antes, calendario = int(uno("SELECT count(*) FROM experiencias")), cupos(exp)
+    variantes = [
+        ("título en blanco", cuerpo_paseo(emp, titulo="   "), LUIS, 422, "Este campo es obligatorio"),
+        ("precio negativo", cuerpo_paseo(emp, precio_por_persona=-1), LUIS, 422, "precio_por_persona"),
+        ("capacidad 0", cuerpo_paseo(emp, capacidad_maxima=0), LUIS, 422, "capacidad_maxima"),
+        ("solo latitud, sin longitud", cuerpo_paseo(emp, longitud=None), LUIS, 422, "Indica latitud y longitud, o deja ambas vacías"),
+        ("latitud fuera de rango (95)", cuerpo_paseo(emp, latitud=95), LUIS, 422, "latitud"),
+        ("tipo inexistente («safari»)", cuerpo_paseo(emp, tipo="safari"), LUIS, 422, "tipo"),
+        ("en el emprendimiento de otra anfitriona (Rosa)", cuerpo_paseo(emp_rosa), LUIS, 403, "Solo puedes publicar experiencias en tus emprendimientos"),
+        ("una visitante (Valentina) publica", cuerpo_paseo(emp), VALENTINA, 403, ""),
+        ("sin sesión", cuerpo_paseo(emp), None, 401, ""),
+    ]
+    detalles = []
+    for nombre, cuerpo, como, esperado, texto in variantes:
+        codigo, r = c.api("POST", "/experiencias", cuerpo, como=como, nota=nombre)
+        c.ver(f"Publicar con {nombre}: HTTP {esperado}" + (f" con «{texto}»" if texto else ""), codigo == esperado and texto in mensaje(r))
+        detalles.append(f"{nombre} → {codigo}")
+    calendario_mal = [
+        ("cupos mayores que la capacidad (7 > 6)", [{"fecha": dia(3), "cupos": 7}], LUIS, 422, "Los cupos no pueden superar la capacidad máxima (6)"),
+        ("fecha pasada (2020-01-01)", [{"fecha": "2020-01-01", "cupos": 2}], LUIS, 422, "Solo puedes abrir días entre hoy y 365 días más adelante"),
+        ("fecha repetida", [{"fecha": dia(3), "cupos": 2}, {"fecha": dia(3), "cupos": 3}], LUIS, 422, "Hay fechas repetidas"),
+        ("otra anfitriona (Rosa) cambia el calendario", [{"fecha": dia(3), "cupos": 1}], ROSA, 403, "Solo el dueño puede modificar esta experiencia"),
+    ]
+    for nombre, dias, como, esperado, texto in calendario_mal:
+        codigo, r = c.api("PUT", f"/experiencias/{exp}/disponibilidad", {"dias": dias}, como=como, nota=nombre)
+        c.ver(f"Disponibilidad con {nombre}: HTTP {esperado} con «{texto}»", codigo == esperado and texto in mensaje(r))
+        detalles.append(f"disponibilidad: {nombre} → {codigo}")
+    despues = int(uno("SELECT count(*) FROM experiencias"))
+    c.ver("No se crean experiencias", despues == antes)
+    c.ver("El calendario de la experiencia no cambia", cupos(exp) == calendario)
+    c.obs("; ".join(detalles) + f"; experiencias en BD {antes} → {despues}; calendario sin cambios: {cupos(exp) == calendario}.")
+
+
+def pi_24(c: Caso):
+    if "paseo" not in ESTADO:
+        raise Bloqueado("PI-22 no publicó la experiencia")
+    emp, exp = ESTADO["emp_luis"], ESTADO["paseo"]
+    antes = cupos(exp)
+    editado = cuerpo_paseo(emp, precio_por_persona=18000, capacidad_maxima=4, estado="activo",
+                           descripcion="Recorrido de dos horas y media en bote a remo, ahora con once de pan amasado en la playa.")
+    sin_estado = {k: v for k, v in editado.items() if k != "estado"}
+    c0, r0 = c.api("PUT", f"/experiencias/{exp}", sin_estado, como=LUIS, nota="PUT sin «estado»: debe exigirlo")
+    c1, r1 = c.api("PUT", f"/experiencias/{exp}", editado, como=LUIS)
+    recortados = cupos(exp)
+    c2, r2 = c.api("PATCH", f"/experiencias/{exp}/estado", {"estado": "pausado"}, como=LUIS)
+    _, catalogo_pausada = c.api("GET", "/experiencias?localidad=lican%20ray&por_pagina=50")
+    c3, _ = c.api("GET", f"/experiencias/{exp}", nota="ficha pública de una pausada, sin sesión")
+    c4, _ = c.api("GET", f"/experiencias/{exp}", como=LUIS, nota="el dueño revisa su experiencia pausada")
+    c5, _ = c.api("GET", f"/experiencias/{exp}/disponibilidad", nota="calendario público de una pausada")
+    reservas_antes = total_reservas()
+    c6, r6 = c.api("POST", "/reservas", {"experiencia_id": exp, "fecha": dia(3), "personas": 1, "metodo_pago": "transferencia",
+                                         "correo": VALENTINA}, como=VALENTINA, nota="reservar una experiencia pausada")
+    reservas_tras_pausada = total_reservas()
+    c7, _ = c.api("PATCH", f"/experiencias/{exp}/estado", {"estado": "activo"}, como=ROSA, nota="otra anfitriona intenta reanudarla")
+    c8, r8 = c.api("PATCH", f"/experiencias/{exp}/estado", {"estado": "activo"}, como=LUIS)
+    _, catalogo_activa = c.api("GET", "/experiencias?localidad=lican%20ray&por_pagina=50")
+    c9, r9 = c.api("POST", "/reservas", {"experiencia_id": exp, "fecha": dia(3), "personas": 1, "metodo_pago": "transferencia",
+                                         "correo": VALENTINA}, como=VALENTINA, nota="reservar tras reanudarla: cobra el precio nuevo")
+    fila = c.bd("Experiencia editada", f"SELECT precio_por_persona, capacidad_maxima, estado FROM experiencias WHERE id = {exp}")[0]
+    en_catalogo = lambda pagina: any(x["id"] == exp for x in pagina.get("items", []))
+    esperados = {f: min(n, 4) for f, n in antes.items()}
+    c.ver("PUT sin «estado»: HTTP 422 (no reactiva una pausada por omisión)", c0 == 422 and "estado" in mensaje(r0))
+    c.ver("Editar: HTTP 200 con precio 18000 y capacidad 4", c1 == 200 and r1.get("precio_por_persona") == 18000 and r1.get("capacidad_maxima") == 4)
+    c.ver("Bajar la capacidad recorta los cupos de los días futuros (6 → 4)", recortados == esperados)
+    c.ver("Pausar: HTTP 200 y desaparece del catálogo", c2 == 200 and r2.get("estado") == "pausado" and not en_catalogo(catalogo_pausada))
+    c.ver("Pausada: ficha y calendario públicos dan 404; el dueño sí la ve (200)", c3 == 404 and c5 == 404 and c4 == 200)
+    c.ver("Pausada: reservar da 404 «Esta experiencia no está disponible para reservar» y no crea reserva",
+          c6 == 404 and mensaje(r6) == "Esta experiencia no está disponible para reservar" and reservas_tras_pausada == reservas_antes)
+    c.ver("Otra anfitriona no puede reanudarla: HTTP 403", c7 == 403)
+    c.ver("Reanudar: HTTP 200 y vuelve al catálogo", c8 == 200 and r8.get("estado") == "activo" and en_catalogo(catalogo_activa))
+    c.ver("Una reserva nueva cobra el precio editado (18000)", c9 == 201 and float(r9.get("total", 0)) == 18000)
+    c.ver("BD: precio 18000, capacidad 4, activa", fila == ["18000.00", "4", "activo"])
+    c.obs(f"PUT sin estado → {c0}; editar → {c1}; cupos {antes} → {recortados}; pausar → {c2}, en catálogo: {en_catalogo(catalogo_pausada)}; "
+          f"ficha pública → {c3}, dueño → {c4}, calendario → {c5}; reservar pausada → {c6} «{mensaje(r6)}»; Rosa reanuda → {c7}; "
+          f"reanudar → {c8}, en catálogo: {en_catalogo(catalogo_activa)}; reserva nueva → {c9} total {r9.get('total')}; BD: {fila}.")
+
+
+def pi_25(c: Caso):
+    if "paseo" not in ESTADO:
+        raise Bloqueado("PI-22 no publicó la experiencia")
+    exp = ESTADO["paseo"]
+    originales = [("apaisada.png", 2400, 1200, (40, 110, 60), (1600, 800)),
+                  ("pequena.png", 800, 600, (30, 80, 160), (800, 600)),
+                  ("vertical.png", 1200, 1600, (170, 60, 40), (1200, 1600))]
+    fotos, detalles, medidas_ok, servidas_ok = [], [], True, True
+    for i, (nombre, ancho, alto, color, medida) in enumerate(originales):
+        codigo, r = c.subir("POST", f"/experiencias/{exp}/fotos", "foto", nombre, png(ancho, alto, color), "image/png", como=LUIS)
+        c.ver(f"{nombre} ({ancho}×{alto}): HTTP 201, URL .webp y orden {i}",
+              codigo == 201 and r["url"].startswith("/uploads/experiencias/") and r["url"].endswith(".webp") and r["orden"] == i)
+        if codigo != 201:
+            detalles.append(f"{nombre} → {codigo} «{mensaje(r)}»")
+            continue
+        formato, w, h = formato_en_disco(r["url"])
+        d, contenido, tipo = descargar(f"/api{r['url']}")
+        medidas_ok &= formato == "WEBP" and (w, h) == medida
+        servidas_ok &= d == 200 and "image/webp" in tipo and contenido[:4] == b"RIFF" and contenido[8:12] == b"WEBP"
+        fotos.append(r["id"])
+        detalles.append(f"{nombre} {ancho}×{alto} → {codigo}, guardada {formato} {w}×{h}, servida {d} {tipo}")
+    c.ver("Se guardan como WebP con el lado mayor ≤ 1600 px (2400×1200 → 1600×800; las menores no cambian)", medidas_ok)
+    c.ver("nginx sirve cada foto en /api/uploads como image/webp", servidas_ok)
+    if len(fotos) != 3:
+        c.obs("; ".join(detalles) + ".")
+        return
+    nuevo_orden = list(reversed(fotos))
+    c1, r1 = c.api("PUT", f"/experiencias/{exp}/fotos/orden", {"ids": nuevo_orden}, como=LUIS)
+    _, detalle = c.api("GET", f"/experiencias/{exp}", nota="ficha pública tras reordenar")
+    _, catalogo = c.api("GET", "/experiencias?localidad=lican%20ray&por_pagina=50")
+    item = next((x for x in catalogo.get("items", []) if x["id"] == exp), {})
+    c.ver("Reordenar: HTTP 200 y la ficha pública muestra el nuevo orden", c1 == 200 and [f["id"] for f in detalle["fotos"]] == nuevo_orden)
+    c.ver("La primera foto pasa a ser la principal en el catálogo", item.get("fotos") and item["fotos"][0]["id"] == nuevo_orden[0])
+    borrar = nuevo_orden[1]
+    url_borrada = next(f["url"] for f in detalle["fotos"] if f["id"] == borrar)
+    c2, r2 = c.api("DELETE", f"/experiencias/{exp}/fotos/{borrar}", como=LUIS)
+    d_borrada = descargar(f"/api{url_borrada}")[0]
+    filas = c.bd("Galería en la BD", f"SELECT id, orden FROM fotos_experiencia WHERE experiencia_id = {exp} ORDER BY orden")
+    c.ver("Eliminar: HTTP 200 y las restantes quedan con orden 0 y 1", c2 == 200 and sorted(f["orden"] for f in r2) == [0, 1])
+    c.ver("El archivo eliminado ya no se sirve (404)", d_borrada == 404)
+    c.ver("BD: 2 fotos en el orden esperado", filas == [[str(nuevo_orden[0]), "0"], [str(nuevo_orden[2]), "1"]])
+    ESTADO["fotos_paseo"] = [nuevo_orden[0], nuevo_orden[2]]
+    c.obs("; ".join(detalles) + f"; reordenar {nuevo_orden} → {c1}; principal en catálogo #{item.get('fotos', [{}])[0].get('id')}; "
+          f"eliminar #{borrar} → {c2}, archivo → {d_borrada}; BD: {filas}.")
+
+
+def pi_26(c: Caso):
+    if "paseo" not in ESTADO:
+        raise Bloqueado("PI-22 no publicó la experiencia")
+    exp = ESTADO["paseo"]
+    en_bd = lambda: int(uno(f"SELECT count(*) FROM fotos_experiencia WHERE experiencia_id = {exp}"))
+    fotos_antes, archivos_antes = en_bd(), archivos_en_disco("experiencias")
+    rechazos = [
+        ("texto con extensión .jpg", "foto.jpg", b"esto no es una imagen", "image/jpeg", LUIS, 415, "La foto debe ser JPG, PNG o WebP"),
+        ("PNG dañado (cabecera válida, contenido basura)", "danada.png", b"\x89PNG\r\n\x1a\n" + b"basura" * 200, "image/png", LUIS, 415, "No pudimos leer la imagen"),
+        ("archivo de 10,5 MB (límite 10 MB)", "enorme.png", b"\x89PNG\r\n\x1a\n" + bytes(10_500_000), "image/png", LUIS, 413, "La foto no puede superar los 10 MB"),
+        ("otra anfitriona (Rosa) sube una foto", "rosa.png", png(300, 200, (0, 0, 0)), "image/png", ROSA, 403, "Solo el dueño puede modificar esta experiencia"),
+        ("una visitante (Valentina) sube una foto", "valentina.png", png(300, 200, (0, 0, 0)), "image/png", VALENTINA, 403, ""),
+        ("sin sesión", "anonima.png", png(300, 200, (0, 0, 0)), "image/png", None, 401, ""),
+    ]
+    detalles = []
+    for nombre, archivo, contenido, tipo, como, esperado, texto in rechazos:
+        codigo, r = c.subir("POST", f"/experiencias/{exp}/fotos", "foto", archivo, contenido, tipo, como=como, nota=nombre)
+        c.ver(f"{nombre}: HTTP {esperado}" + (f" con «{texto}»" if texto else ""), codigo == esperado and texto in mensaje(r))
+        detalles.append(f"{nombre} → {codigo}")
+    c.ver("Los rechazos no guardan filas ni archivos", en_bd() == fotos_antes and archivos_en_disco("experiencias") == archivos_antes)
+    agregadas = []
+    for i in range(8 - fotos_antes):
+        codigo, r = c.subir("POST", f"/experiencias/{exp}/fotos", "foto", f"relleno{i}.png", png(640, 480, (20 * i, 120, 90)), "image/png",
+                            como=LUIS, nota=f"completar la galería ({fotos_antes + i + 1}/8)")
+        agregadas.append(codigo)
+    c.ver(f"Completar la galería hasta 8: {len(agregadas)} subidas con HTTP 201", agregadas and all(x == 201 for x in agregadas))
+    c9, r9 = c.subir("POST", f"/experiencias/{exp}/fotos", "foto", "novena.png", png(640, 480, (0, 0, 0)), "image/png", como=LUIS, nota="novena foto")
+    ids = [int(x[0]) for x in psql(f"SELECT id FROM fotos_experiencia WHERE experiencia_id = {exp} ORDER BY orden")]
+    c10, r10 = c.api("PUT", f"/experiencias/{exp}/fotos/orden", {"ids": ids[:-1]}, como=LUIS, nota="orden con una foto de menos")
+    c11, r11 = c.api("DELETE", f"/experiencias/{exp}/fotos/999999", como=LUIS, nota="foto inexistente")
+    c12, _ = c.api("DELETE", f"/experiencias/{exp}/fotos/{ids[0]}", como=ROSA, nota="otra anfitriona borra una foto")
+    fotos_despues, archivos_despues = en_bd(), archivos_en_disco("experiencias")
+    c.ver("Novena foto: HTTP 409 «La galería admite hasta 8 fotos…»", c9 == 409 and "La galería admite hasta 8 fotos" in mensaje(r9))
+    c.ver("Reordenar con ids incompletos: HTTP 409 «La galería cambió mientras la editabas…»",
+          c10 == 409 and "La galería cambió mientras la editabas" in mensaje(r10))
+    c.ver("Borrar una foto inexistente: HTTP 404 «Foto no encontrada»", c11 == 404 and mensaje(r11) == "Foto no encontrada")
+    c.ver("Otra anfitriona no puede borrar fotos: HTTP 403", c12 == 403)
+    c.ver("BD: exactamente 8 fotos; en disco solo los archivos de las subidas aceptadas",
+          fotos_despues == 8 and archivos_despues == archivos_antes + (8 - fotos_antes))
+    c.obs("; ".join(detalles) + f"; completar {fotos_antes} → 8: {agregadas}; novena → {c9}; orden incompleto → {c10}; "
+          f"foto inexistente → {c11}; Rosa borra → {c12}; fotos en BD {fotos_antes} → {fotos_despues}; "
+          f"archivos en disco {archivos_antes} → {archivos_despues}.")
+
+
+# --- Concurrencia: dos solicitudes simultáneas por los últimos cupos -----------------------------
+
+# (cupos libres del día, [(quién, personas), ...]): todas las solicitudes de una ronda salen a la vez
+RONDAS = [
+    (2, [(VALENTINA, 2), (CAMILA, 2)]),
+    (2, [(DIEGO, 2), (VALENTINA, 2)]),
+    (2, [(CAMILA, 2), (DIEGO, 2)]),
+    (2, [(TELEFONO_SEBASTIAN, 2), (VALENTINA, 2)]),
+    (2, [(CAMILA, 2), (TELEFONO_SEBASTIAN, 2)]),
+    (2, [(VALENTINA, 1), (CAMILA, 1), (DIEGO, 1), (TELEFONO_SEBASTIAN, 1)]),
+    (3, [(VALENTINA, 2), (CAMILA, 2)]),
+]
+
+
+def simultaneas(c: Caso, exp: int, fecha: str, solicitudes: list[tuple[str, int]]) -> list[dict]:
+    """Lanza las solicitudes en hilos que esperan en una barrera y salen juntas; mide cuándo empieza y termina cada una."""
+    tokens = [c.token(quien) for quien, _ in solicitudes]  # el login va antes, para que no retrase a nadie
+    barrera = threading.Barrier(len(solicitudes))
+    resultados: list[dict] = [{} for _ in solicitudes]
+
+    def enviar(i: int, quien: str, personas: int):
+        correo = CORREO_SEBASTIAN if quien == TELEFONO_SEBASTIAN else quien
+        cuerpo = {"experiencia_id": exp, "fecha": fecha, "personas": personas, "metodo_pago": "transferencia", "correo": correo}
+        barrera.wait()
+        inicio = time.perf_counter()
+        codigo, r, _ = http("POST", f"{WEB}/api/reservas", cuerpo, tokens[i])
+        resultados[i] = {"usuario": quien, "personas": personas, "codigo": codigo, "inicio": inicio, "fin": time.perf_counter(),
+                         "reserva": r.get("id") if codigo == 201 else None, "mensaje": "" if codigo == 201 else mensaje(r)}
+
+    hilos = [threading.Thread(target=enviar, args=(i, quien, personas)) for i, (quien, personas) in enumerate(solicitudes)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    return resultados
+
+
+def pi_27(c: Caso):
+    emp = ESTADO.get("emp_luis") or emprendimiento_de(LUIS, LICAN_RAY)
+    codigo, r = c.api("POST", "/experiencias", {
+        "emprendimiento_id": emp, "tipo": "senderismo", "titulo": CONCURRENCIA, "descripcion": "Experiencia creada por PI-27 para la prueba de concurrencia.",
+        "precio_por_persona": 10000, "capacidad_maxima": 4, "localidad": "Lican Ray"}, como=LUIS, nota="preparación: experiencia propia del caso")
+    if codigo != 201:
+        raise Bloqueado(f"No se pudo crear la experiencia de la prueba (HTTP {codigo})")
+    exp = r["id"]
+    fechas = [dia(20 + i) for i in range(len(RONDAS))]
+    codigo, _ = c.api("PUT", f"/experiencias/{exp}/disponibilidad",
+                      {"dias": [{"fecha": f, "cupos": n} for f, (n, _) in zip(fechas, RONDAS)]}, como=LUIS,
+                      nota="preparación: un día por ronda con sus últimos cupos libres")
+    if codigo != 200:
+        raise Bloqueado(f"No se pudo abrir la disponibilidad de la prueba (HTTP {codigo})")
+
+    sin_sobreventa = mensajes_ok = sin_5xx = cupos_ok = bd_ok = en_paralelo = True
+    resumen = []
+    for n, (fecha, (iniciales, solicitudes)) in enumerate(zip(fechas, RONDAS), start=1):
+        resultados = simultaneas(c, exp, fecha, solicitudes)
+        personas = solicitudes[0][1]
+        cabidas = min(iniciales // personas, len(solicitudes))
+        sobrante = iniciales - cabidas * personas
+        esperado_409 = ("Esta fecha ya no tiene cupos disponibles. Elige otra" if sobrante == 0
+                        else f"Solo {'queda 1 cupo' if sobrante == 1 else f'quedan {sobrante} cupos'} para esta fecha")
+        aceptadas = [x for x in resultados if x["codigo"] == 201]
+        rechazadas = [x for x in resultados if x["codigo"] != 201]
+        final_api = cupos(exp).get(fecha)
+        cupos_bd, filas, reservadas = psql(
+            f"SELECT d.cupos, count(r.id), coalesce(sum(r.personas), 0) FROM disponibilidad_experiencia d "
+            f"LEFT JOIN reservas r ON r.experiencia_id = d.experiencia_id AND r.fecha = d.fecha AND r.estado IN ('pendiente', 'confirmada', 'pagada') "
+            f"WHERE d.experiencia_id = {exp} AND d.fecha = '{fecha}' GROUP BY d.cupos")[0]
+        solapadas = max(x["inicio"] for x in resultados) < min(x["fin"] for x in resultados)
+        sin_sobreventa &= len(aceptadas) == cabidas and int(reservadas) <= iniciales
+        mensajes_ok &= all(x["codigo"] == 409 and x["mensaje"] == esperado_409 for x in rechazadas)
+        sin_5xx &= all(x["codigo"] < 500 for x in resultados)
+        cupos_ok &= final_api == int(cupos_bd) == iniciales - len(aceptadas) * personas >= 0
+        bd_ok &= int(filas) == len(aceptadas) and int(reservadas) == len(aceptadas) * personas
+        en_paralelo &= solapadas
+        t0 = min(x["inicio"] for x in resultados)
+        c.pasos.append({
+            "ronda": n, "fecha": fecha, "cupos_iniciales": iniciales, "solicitudes_simultaneas": [
+                {**{k: v for k, v in x.items() if k not in ("inicio", "fin")},
+                 "inicio_ms": round((x["inicio"] - t0) * 1000, 1), "fin_ms": round((x["fin"] - t0) * 1000, 1)} for x in resultados],
+            "se_solaparon": solapadas, "cupos_finales_api": final_api, "cupos_finales_bd": int(cupos_bd),
+            "reservas_activas_bd": int(filas), "personas_reservadas_bd": int(reservadas),
+        })
+        resumen.append(f"R{n}: {len(solicitudes)}×{personas} por {iniciales} cupos → {len(aceptadas)} aceptada(s), "
+                       f"{len(rechazadas)}×{'/'.join(sorted({str(x['codigo']) for x in rechazadas})) or '—'}; cupos {iniciales} → {cupos_bd}")
+    c.ver("En cada ronda se aceptan solo las solicitudes que caben en los cupos (sin sobreventa)", sin_sobreventa)
+    c.ver("Las solicitudes que no alcanzan reciben 409 con el mensaje de cupos", mensajes_ok)
+    c.ver("Ninguna respuesta 5xx (no hay choque de transacciones ni cupos negativos)", sin_5xx)
+    c.ver("Cupos finales = iniciales − personas aceptadas, iguales en la API y en la BD, nunca negativos", cupos_ok)
+    c.ver("BD: una fila por reserva aceptada y personas reservadas = personas aceptadas", bd_ok)
+    c.ver("Las solicitudes de cada ronda se procesaron a la vez (sus tiempos se solapan)", en_paralelo)
+    c.obs(f"Experiencia #{exp} (capacidad 4), {len(RONDAS)} rondas: " + "; ".join(resumen) + ".")
+
+
 # --- Definición de los casos (la misma información alimenta la matriz) --------------------------
 
 CASOS = [
@@ -652,6 +1182,102 @@ CASOS = [
          pasos="1. GET / y /mis-reservas en nginx. 2. GET /api/health y /api/docs. 3. GET /api/experiencias?localidad=Curarrehue.",
          esperado="HTML de la SPA en ambas rutas; salud «ok» con la base conectada; Swagger 200; el filtro solo devuelve experiencias de Curarrehue.",
          evidencia="Códigos HTTP, tipo de contenido y listado filtrado."),
+    dict(id="PI-19", funcion=pi_19, flujo="C", hu="HU04, HU06", interfaces="INT-01, INT-07", prioridad="Alta",
+         escenario="Operación válida (perfil y página pública)",
+         objetivo="El anfitrión completa el perfil de su emprendimiento y la página pública lo muestra tal como quedó guardado.",
+         precondiciones="datos_demo: Luis Paillalef con «Cabañas Lican Ray» (sin descripción completa ni redes).",
+         datos=f"Luis ({LUIS}); descripción, historia con salto de línea, Instagram como URL, Facebook con @, WhatsApp con espacios, sitio web sin https://.",
+         pasos="1. GET /api/emprendimientos/mios como Luis. 2. PUT /api/emprendimientos/{id}. 3. GET /api/emprendimientos/{id} sin sesión. "
+               "4. GET /emprendimientos/{id} en nginx (SPA). 5. Consultar la fila en la BD.",
+         esperado="HTTP 200; teléfono y redes normalizados (usuario sin URL ni @, sitio con https://); la historia conserva el salto de línea; "
+                  "la ficha pública sin sesión devuelve los datos nuevos; la ruta de la SPA responde 200; la fila y su fecha de actualización cambian.",
+         evidencia="Respuestas HTTP, ficha pública y fila de emprendimientos."),
+    dict(id="PI-20", funcion=pi_20, flujo="C", hu="HU05, HU06", interfaces="INT-07, INT-08", prioridad="Alta",
+         escenario="Operación válida (identidad visual y portada)",
+         objetivo="El anfitrión personaliza colores, relato y bloques, y administra la portada y la foto de perfil de su página.",
+         precondiciones="PI-19 ejecutado; el emprendimiento tiene la portada generada por datos_demo.",
+         datos="Colores #1F6F8B y #E0A458; relato; bloques gastronomía y normas activos, festividades inactivo con texto; "
+               "portadas PNG 1800×600; foto de perfil PNG 400×400.",
+         pasos="1. PUT /personalizacion. 2. PUT /portada. 3. Descargar la portada por /api/uploads. 4. PUT /foto. 5. Reemplazar la portada. "
+               "6. DELETE /portada. 7. Ficha pública y BD.",
+         esperado="HTTP 200 en cada paso; colores guardados en minúsculas; el bloque inactivo conserva su texto; la portada se sirve como image/png "
+                  "idéntica a la enviada; al reemplazarla o quitarla, el archivo anterior da 404; la ficha pública refleja los cambios.",
+         evidencia="Respuestas HTTP, descargas por nginx y fila de emprendimientos."),
+    dict(id="PI-21", funcion=pi_21, flujo="C", hu="HU04, HU05", interfaces="INT-01, INT-07, INT-08", prioridad="Alta",
+         escenario="Datos inválidos + permisos (emprendimiento)",
+         objetivo="El perfil y la personalización rechazan datos inválidos, archivos no permitidos y a quien no es dueño, sin modificar nada.",
+         precondiciones="PI-19 y PI-20 ejecutados.",
+         datos="Color «rojo» y con CSS inyectado; bloque activo vacío; campo «fuente»; teléfono «123»; sitio «javascript:alert(1)»; Instagram con espacios; "
+               "nombre en blanco; Rosa, Valentina y sin sesión; id 999999; portada de texto; foto de 5,5 MB.",
+         pasos="1. Huella md5 de la fila y conteo de archivos. 2. Enviar cada variante. 3. Volver a calcular la huella y contar archivos.",
+         esperado="422 con el mensaje de cada regla; 403 «Solo el dueño puede modificar este emprendimiento» para otro anfitrión y 403 para la visitante; "
+                  "401 sin sesión; 404 para el inexistente; 415 y 413 para los archivos; la fila y la carpeta de fotos no cambian.",
+         evidencia="Código y mensaje de cada respuesta; huella md5 y conteo de archivos antes/después."),
+    dict(id="PI-22", funcion=pi_22, flujo="C", hu="HU07, HU13, HU10, HU12", interfaces="INT-01, INT-07", prioridad="Alta",
+         escenario="Operación válida (publicar experiencia)",
+         objetivo="El anfitrión publica una experiencia con su calendario y queda visible en el catálogo, en su panel y en la ficha pública.",
+         precondiciones="PI-19 ejecutado; «Cabañas Lican Ray» no tiene experiencias.",
+         datos=f"«{PASEO}»: acuática, $15.000, capacidad 6, Lican Ray, coordenadas; días hoy+3 (6 cupos), hoy+4 (6) y hoy+5 (4).",
+         pasos="1. POST /api/experiencias. 2. PUT /disponibilidad. 3. GET /experiencias/mias. 4. GET /experiencias?localidad=lican ray. "
+               "5. GET /experiencias/{id} y /disponibilidad sin sesión. 6. Consultar la BD.",
+         esperado="201 activa y sin fotos; disponibilidad 200 con 3 días; aparece en Mis experiencias, en el catálogo (búsqueda en minúsculas) "
+                  "y en la ficha pública con el emprendimiento y las coordenadas; una fila nueva con 3 días abiertos.",
+         evidencia="Respuestas HTTP y filas de experiencias y disponibilidad."),
+    dict(id="PI-23", funcion=pi_23, flujo="C", hu="HU07, HU13", interfaces="INT-01, INT-07", prioridad="Alta",
+         escenario="Datos inválidos + permisos (publicación)",
+         objetivo="La publicación y el calendario rechazan datos inválidos y a quien no es dueño, sin crear ni cambiar nada.",
+         precondiciones="PI-22 ejecutado.",
+         datos="Título en blanco, precio −1, capacidad 0, solo latitud, latitud 95, tipo «safari», emprendimiento de Rosa, Valentina, sin sesión; "
+               "cupos 7 > 6, fecha 2020-01-01, fecha repetida, Rosa en el calendario.",
+         pasos="1. Contar experiencias y leer el calendario. 2. POST /api/experiencias y PUT /disponibilidad con cada variante. 3. Volver a contar y leer.",
+         esperado="422 con el mensaje de cada regla; 403 «Solo puedes publicar experiencias en tus emprendimientos»; 403 para la visitante; 401 sin sesión; "
+                  "403 «Solo el dueño puede modificar esta experiencia» en el calendario ajeno; ninguna experiencia nueva y el calendario igual.",
+         evidencia="Código y mensaje de cada respuesta; conteos antes/después."),
+    dict(id="PI-24", funcion=pi_24, flujo="C", hu="HU09, HU10, HU14", interfaces="INT-01, INT-02, INT-07", prioridad="Alta",
+         escenario="Editar, pausar y reanudar",
+         objetivo="Editar una experiencia actualiza precio y cupos; pausarla la oculta y bloquea reservas; reanudarla la devuelve al catálogo.",
+         precondiciones="PI-22 ejecutado (experiencia activa con 3 días abiertos).",
+         datos="Precio 18.000, capacidad 6 → 4, descripción nueva; Valentina intenta reservar; Rosa intenta reanudar.",
+         pasos="1. PUT sin «estado». 2. PUT completo. 3. Leer cupos. 4. PATCH /estado pausado. 5. Catálogo, ficha y calendario sin sesión; ficha como dueño. "
+               "6. Reservar la pausada. 7. Rosa y Luis la reanudan. 8. Reservar 1 persona. 9. Consultar la BD.",
+         esperado="422 sin estado; 200 al editar; los días con 6 cupos bajan a 4; pausada: fuera del catálogo, 404 en ficha y calendario públicos, "
+                  "200 para el dueño, 404 «Esta experiencia no está disponible para reservar»; 403 para Rosa; reanudada vuelve al catálogo; "
+                  "la reserva nueva cobra 18.000.",
+         evidencia="Respuestas HTTP, cupos antes/después y fila de experiencias."),
+    dict(id="PI-25", funcion=pi_25, flujo="C", hu="HU08, HU10", interfaces="INT-07, INT-08", prioridad="Alta",
+         escenario="Operación válida (galería de fotos)",
+         objetivo="Las fotos se suben, se comprimen a WebP, se sirven por nginx, se reordenan y se eliminan del disco.",
+         precondiciones="PI-22 ejecutado (experiencia sin fotos).",
+         datos="PNG 2400×1200, 800×600 y 1200×1600 generados por el script.",
+         pasos="1. POST /fotos ×3. 2. Revisar formato y medidas en el disco del backend y descargar por /api/uploads. 3. PUT /fotos/orden invertido. "
+               "4. Ficha pública y catálogo. 5. DELETE de la foto del medio. 6. Descargar la eliminada y consultar la BD.",
+         esperado="201 con URL .webp y orden 0, 1, 2; guardadas como WebP con el lado mayor ≤ 1600 px (2400×1200 → 1600×800); servidas como image/webp; "
+                  "el nuevo orden se ve en la ficha y la primera es la principal del catálogo; al eliminar quedan 2 con orden 0 y 1 y el archivo da 404.",
+         evidencia="Respuestas HTTP, formato y medidas en disco, descargas por nginx y filas de fotos_experiencia."),
+    dict(id="PI-26", funcion=pi_26, flujo="C", hu="HU08", interfaces="INT-07, INT-08", prioridad="Media",
+         escenario="Valor límite + archivos inválidos (galería)",
+         objetivo="La galería rechaza archivos que no son imágenes, demasiado grandes o de otros usuarios, y no admite más de 8 fotos.",
+         precondiciones="PI-25 ejecutado (2 fotos en la galería).",
+         datos="Texto con extensión .jpg; PNG dañado; archivo de 10,5 MB; Rosa, Valentina y sin sesión; PNG 640×480 hasta completar 8; novena foto; "
+               "orden con un id de menos; foto 999999.",
+         pasos="1. Contar fotos en la BD y archivos en disco. 2. Enviar cada archivo inválido. 3. Completar hasta 8 y subir la novena. "
+               "4. Reordenar incompleto, borrar inexistente y borrar como Rosa. 5. Volver a contar.",
+         esperado="415 «La foto debe ser JPG, PNG o WebP» y «No pudimos leer la imagen…»; 413 «no puede superar los 10 MB»; 403/403/401; "
+                  "la novena da 409 «La galería admite hasta 8 fotos…»; 409 «La galería cambió…»; 404 «Foto no encontrada»; 403 para Rosa; "
+                  "8 fotos en la BD y en disco solo los archivos aceptados.",
+         evidencia="Código y mensaje de cada respuesta; conteos de la BD y del disco antes/después."),
+    dict(id="PI-27", funcion=pi_27, flujo="A", hu="HU14, HU13", interfaces="INT-01, INT-02", prioridad="Alta",
+         escenario="Concurrencia en los últimos cupos",
+         objetivo="Dos (o más) solicitudes simultáneas por los últimos cupos de un día no generan sobreventa: solo se acepta la que cabe.",
+         precondiciones="Luis crea una experiencia propia del caso (capacidad 4) y abre un día por ronda con sus últimos cupos libres.",
+         datos="7 rondas: 5 × (2 visitantes piden 2 personas con 2 cupos libres); 4 visitantes piden 1 persona con 2 cupos; "
+               "2 visitantes piden 2 personas con 3 cupos. Visitantes: Valentina, Camila, Diego y Sebastián.",
+         pasos="1. Iniciar sesión con todos antes de la ronda. 2. Lanzar las solicitudes en hilos que esperan en una barrera y salen juntas. "
+               "3. Medir inicio y fin de cada una. 4. Consultar cupos por la API y reservas y cupos en la BD.",
+         esperado="En cada ronda se aceptan solo las solicitudes que caben (1, 1, 1, 1, 1, 2 y 1) con 201; las demás reciben 409 «Esta fecha ya no tiene "
+                  "cupos disponibles. Elige otra» (o «Solo queda 1 cupo para esta fecha»); ningún 5xx; cupos finales = iniciales − aceptadas, "
+                  "iguales en API y BD y nunca negativos; las solicitudes se solapan en el tiempo.",
+         evidencia="Por ronda: código, mensaje y tiempos de cada solicitud; cupos por API y BD; reservas y personas en la BD."),
 ]
 
 
@@ -725,3 +1351,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

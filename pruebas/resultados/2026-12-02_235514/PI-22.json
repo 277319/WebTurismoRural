@@ -1,0 +1,249 @@
+{
+  "id": "PI-22",
+  "flujo": "C",
+  "hu": "HU07, HU13, HU10, HU12",
+  "interfaces": "INT-01, INT-07",
+  "prioridad": "Alta",
+  "escenario": "Operación válida (publicar experiencia)",
+  "objetivo": "El anfitrión publica una experiencia con su calendario y queda visible en el catálogo, en su panel y en la ficha pública.",
+  "precondiciones": "PI-19 ejecutado; «Cabañas Lican Ray» no tiene experiencias.",
+  "datos": "«Paseo en bote por el lago Calafquén»: acuática, $15.000, capacidad 6, Lican Ray, coordenadas; días hoy+3 (6 cupos), hoy+4 (6) y hoy+5 (4).",
+  "pasos": "1. POST /api/experiencias. 2. PUT /disponibilidad. 3. GET /experiencias/mias. 4. GET /experiencias?localidad=lican ray. 5. GET /experiencias/{id} y /disponibilidad sin sesión. 6. Consultar la BD.",
+  "esperado": "201 activa y sin fotos; disponibilidad 200 con 3 días; aparece en Mis experiencias, en el catálogo (búsqueda en minúsculas) y en la ficha pública con el emprendimiento y las coordenadas; una fila nueva con 3 días abiertos.",
+  "evidencia": "Respuestas HTTP y filas de experiencias y disponibilidad.",
+  "estado": "PASS",
+  "obtenido": "Experiencia #72 «Paseo en bote por el lago Calafquén» → 201 activa; disponibilidad → 200 {'2026-12-05': 6, '2026-12-06': 6, '2026-12-07': 4}; en catálogo: True; ficha pública → 200; BD: ['activo', '18', '6', '3'].",
+  "verificaciones": [
+    {
+      "descripcion": "HTTP 201, estado activo y sin fotos",
+      "ok": true
+    },
+    {
+      "descripcion": "Disponibilidad guardada: HTTP 200 con 3 días",
+      "ok": true
+    },
+    {
+      "descripcion": "Aparece en «Mis experiencias» sin reservas pendientes",
+      "ok": true
+    },
+    {
+      "descripcion": "Aparece en el catálogo público al buscar «lican ray»",
+      "ok": true
+    },
+    {
+      "descripcion": "Ficha pública: HTTP 200 con el emprendimiento y las coordenadas del mapa",
+      "ok": true
+    },
+    {
+      "descripcion": "El calendario público muestra los 3 días con sus cupos",
+      "ok": true
+    },
+    {
+      "descripcion": "Una experiencia más en la BD, activa, del emprendimiento de Luis, con 3 días abiertos",
+      "ok": true
+    }
+  ],
+  "fallidas": [],
+  "pasos_ejecutados": [
+    {
+      "peticion": "POST /api/experiencias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "emprendimiento_id": 18,
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597
+      },
+      "cabeceras_extra": {},
+      "codigo": 201,
+      "respuesta": {
+        "id": 72,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000.0,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "activo",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+        "fecha_actualizacion": "2026-12-03T02:55:38.620676Z"
+      },
+      "nota": ""
+    },
+    {
+      "peticion": "PUT /api/experiencias/72/disponibilidad",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": {
+        "dias": [
+          {
+            "fecha": "2026-12-05",
+            "cupos": 6
+          },
+          {
+            "fecha": "2026-12-06",
+            "cupos": 6
+          },
+          {
+            "fecha": "2026-12-07",
+            "cupos": 4
+          }
+        ]
+      },
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": [
+        {
+          "fecha": "2026-12-05",
+          "cupos": 6,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-06",
+          "cupos": 6,
+          "reservados": 0
+        },
+        {
+          "fecha": "2026-12-07",
+          "cupos": 4,
+          "reservados": 0
+        }
+      ],
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/experiencias/mias",
+      "usuario": "luis.paillalef@example.com",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": [
+        {
+          "id": 72,
+          "emprendimiento_id": 18,
+          "emprendimiento": {
+            "id": 18,
+            "nombre": "Cabañas Lican Ray",
+            "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+          },
+          "tipo": "acuatica",
+          "titulo": "Paseo en bote por el lago Calafquén",
+          "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+          "precio_por_persona": 15000.0,
+          "capacidad_maxima": 6,
+          "localidad": "Lican Ray",
+          "latitud": -39.4906,
+          "longitud": -72.1597,
+          "estado": "activo",
+          "fotos": [],
+          "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+          "fecha_actualizacion": "2026-12-03T02:55:38.620676Z",
+          "reservas_pendientes": 0
+        }
+      ],
+      "nota": ""
+    },
+    {
+      "peticion": "GET /api/experiencias?localidad=lican%20ray&por_pagina=50",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "items": [
+          {
+            "id": 72,
+            "emprendimiento_id": 18,
+            "emprendimiento": {
+              "id": 18,
+              "nombre": "Cabañas Lican Ray",
+              "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+            },
+            "tipo": "acuatica",
+            "titulo": "Paseo en bote por el lago Calafquén",
+            "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+            "precio_por_persona": 15000.0,
+            "capacidad_maxima": 6,
+            "localidad": "Lican Ray",
+            "latitud": -39.4906,
+            "longitud": -72.1597,
+            "estado": "activo",
+            "fotos": [],
+            "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+            "fecha_actualizacion": "2026-12-03T02:55:38.620676Z"
+          }
+        ],
+        "total": 1,
+        "pagina": 1,
+        "por_pagina": 50,
+        "paginas": 1
+      },
+      "nota": "búsqueda en minúsculas"
+    },
+    {
+      "peticion": "GET /api/experiencias/72",
+      "usuario": "(sin sesión)",
+      "cuerpo": null,
+      "cabeceras_extra": {},
+      "codigo": 200,
+      "respuesta": {
+        "id": 72,
+        "emprendimiento_id": 18,
+        "emprendimiento": {
+          "id": 18,
+          "nombre": "Cabañas Lican Ray",
+          "localidad": "Lican Ray",
+          "descripcion": "Cabañas de madera nativa a orillas del lago Calafquén, con tinaja caliente y muelle propio.",
+          "telefono_contacto": "+56955501406",
+          "redes": {
+            "facebook": "CabanasLicanRay",
+            "whatsapp": "+56955501406",
+            "instagram": "cabanas.licanray",
+            "sitio_web": "https://cabanaslicanray.cl"
+          },
+          "usuario_id": 24,
+          "foto_url": "/uploads/emprendimientos/ba29f29347394a6383779d18a40d0ffd.png"
+        },
+        "tipo": "acuatica",
+        "titulo": "Paseo en bote por el lago Calafquén",
+        "descripcion": "Recorrido de dos horas en bote a remo por la ribera norte del lago, con parada en la playa de Coñaripe.",
+        "precio_por_persona": 15000.0,
+        "capacidad_maxima": 6,
+        "localidad": "Lican Ray",
+        "latitud": -39.4906,
+        "longitud": -72.1597,
+        "estado": "activo",
+        "fotos": [],
+        "fecha_creacion": "2026-12-03T02:55:38.620676Z",
+        "fecha_actualizacion": "2026-12-03T02:55:38.620676Z"
+      },
+      "nota": "ficha pública, sin sesión"
+    },
+    {
+      "consulta_bd": "Experiencia publicada",
+      "sql": "SELECT e.estado, e.emprendimiento_id, e.capacidad_maxima, count(d.id) FROM experiencias e LEFT JOIN disponibilidad_experiencia d ON d.experiencia_id = e.id WHERE e.id = 72 GROUP BY e.id",
+      "filas": [
+        [
+          "activo",
+          "18",
+          "6",
+          "3"
+        ]
+      ]
+    }
+  ],
+  "ejecutado": "2026-12-02T23:55:39"
+}
